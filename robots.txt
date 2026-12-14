@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://knowledgehub.duckdns.org/sitemap.xml
+Sitemap: https://zunari.onrender.com/sitemap.xml

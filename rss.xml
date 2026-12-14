@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>ZUNARI Knowledge Hub</title>
+    <link>https://zunari.onrender.com/</link>
+    <description>Independent knowledge, research, original perspectives, stories, and learning resources.</description>
+    <language>en</language>
+    <lastBuildDate>Tue, 15 Dec 2026 00:00:00 +0600</lastBuildDate>
+    <atom:link href="https://zunari.onrender.com/rss.xml" rel="self" type="application/rss+xml" xmlns:atom="http://www.w3.org/2005/Atom"/>
+    <item>
+      <title>The Future of Gadgets: Top 5 Must-Have Tech Innovations in 2025</title>
+      <link>https://zunari.onrender.com/Blogs/The%20Future%20of%20Gadgets%3A%20Top%205%20Must-Have%20Tech%20Innovations%20in%202025.html</link>
+      <guid isPermaLink="true">https://zunari.onrender.com/Blogs/The%20Future%20of%20Gadgets%3A%20Top%205%20Must-Have%20Tech%20Innovations%20in%202025.html</guid>
+      <description>Five emerging technologies shaping the way we live, work, and stay connected.</description>
+      <author>Md. Abdul Mukit Khan</author>
+      <pubDate>Fri, 26 Dec 2025 00:00:00 +0600</pubDate>
+    </item>
+  </channel>
+</rss>

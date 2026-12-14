@@ -1,4 +1,4 @@
-const CACHE_NAME = "knowledge-hub-v2";
+const CACHE_NAME = "zunari-knowledge-hub-v6";
 
 const files = [
   "/",
@@ -7,7 +7,20 @@ const files = [
   "/script.js",
   "/app.js",
   "/icon.png",
-  "/manifest.json"
+  "/manifest.json",
+  "/images/earth-at-night.webp",
+  "/blog.html",
+  "/stories.html",
+  "/resources.html",
+  "/pdf-library.html",
+  "/gallery.html",
+  "/about.html",
+  "/account.html",
+  "/authors/md-abdul-mukit-khan.html",
+  "/rss.xml",
+  "/sitemap.xml",
+  "/robots.txt",
+  "/pdfs/Preposition%20and%20Texual%20Paragaph.pdf"
 ];
 
 self.addEventListener("install", event => {
@@ -23,8 +36,10 @@ self.addEventListener("activate", event => {
     caches.keys().then(cacheNames => {
       return Promise.all(
         cacheNames.map(name => {
-          if (name !== CACHE_NAME) {
+          if (name.startsWith("knowledge-hub-") || name.startsWith("zunari-knowledge-hub-")) {
+            if (name !== CACHE_NAME) {
             return caches.delete(name);
+            }
           }
         })
       );

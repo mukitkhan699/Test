@@ -1,12 +1,12 @@
 {
-  "name": "Knowledge Hub",
-  "short_name": "KnowledgeHub",
-  "description": "Free educational resources, PDFs, and guides",
+  "name": "ZUNARI Knowledge Hub",
+  "short_name": "Knowledge Hub",
+  "description": "Independent knowledge, research, original perspectives, and learning resources",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#4a6fa5",
+  "background_color": "#070a10",
+  "theme_color": "#070a10",
   "orientation": "portrait-primary",
   "icons": [
     {

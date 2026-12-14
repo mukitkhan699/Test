@@ -1,40 +1,57 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-
   <url>
-    <loc>https://knowledgehub.duckdns.org/</loc>
+    <loc>https://zunari.onrender.com/</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
-
   <url>
-    <loc>https://knowledgehub.duckdns.org/about.html</loc>
+    <loc>https://zunari.onrender.com/blog.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
-
   <url>
-    <loc>https://knowledgehub.duckdns.org/blog.html</loc>
+    <loc>https://zunari.onrender.com/Blogs/The%20Future%20of%20Gadgets%3A%20Top%205%20Must-Have%20Tech%20Innovations%20in%202025.html</loc>
+    <lastmod>2025-12-26</lastmod>
+    <changefreq>yearly</changefreq>
     <priority>0.8</priority>
   </url>
-
   <url>
-    <loc>https://knowledgehub.duckdns.org/pdf-library.html</loc>
-    <priority>0.9</priority>
-  </url>
-
-  <url>
-    <loc>https://knowledgehub.duckdns.org/resources.html</loc>
-    <priority>0.8</priority>
-  </url>
-
-  <url>
-    <loc>https://knowledgehub.duckdns.org/stories.html</loc>
-    <priority>0.7</priority>
-  </url>
-
-  <url>
-    <loc>https://knowledgehub.duckdns.org/gallery.html</loc>
+    <loc>https://zunari.onrender.com/stories.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
-
+  <url>
+    <loc>https://zunari.onrender.com/resources.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://zunari.onrender.com/pdf-library.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://zunari.onrender.com/gallery.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://zunari.onrender.com/about.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>https://zunari.onrender.com/authors/md-abdul-mukit-khan.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
 </urlset>
