@@ -56,8 +56,11 @@ jobs:
 
       - name: Run PostgreSQL integration tests
         shell: bash
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
         run: |
           set -o pipefail
+          npm run db:migrate
           node --test --test-concurrency=1 tests/unit/*.test.js tests/database/*.test.js tests/migrations/*.test.js 2>&1 | tee /tmp/postgresql-tests.log
           if grep -q '# SKIP' /tmp/postgresql-tests.log; then
             echo 'Unexpected skipped test in PostgreSQL integration run'
