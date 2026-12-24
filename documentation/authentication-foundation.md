@@ -62,10 +62,5 @@ This is process-local and not durable. Distributed or multi-instance rate limiti
 must be added before public exposure.
 
 ## Remaining for C2
-
-- PostgreSQL-backed sessions
-- HttpOnly, Secure, SameSite cookies
-- Session rotation and revocation
-- CSRF protection
-- Logout
-- Authentication middleware
+Phase C2 adds PostgreSQL-backed sessions, secure cookies, CSRF protection,
+authentication middleware, logout, and `/me`.

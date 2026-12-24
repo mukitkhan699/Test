@@ -12,6 +12,14 @@ async function validateDatabase() {
 
 async function start() {
   await validateDatabase();
+  const sessionService = require("./services/session-service");
+  const cleanupTimer = setInterval(() => {
+    sessionService.cleanupExpiredSessions(pool).catch((error) => {
+      console.error("Session cleanup failed:", error.message);
+    });
+  }, 30 * 60 * 1000);
+  cleanupTimer.unref();
+
   const server = app.listen(port, () => {
     console.log(`ZUNARI backend listening on port ${port}`);
   });

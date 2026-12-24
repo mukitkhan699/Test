@@ -13,9 +13,10 @@ test("migration files are ordered and have SQL rollbacks", () => {
   const files = fs.readdirSync(migrationDir)
     .filter((file) => /^\d{3}_.+\.sql$/.test(file) && !file.endsWith(".down.sql"))
     .sort();
-  assert.equal(files.length, 2);
+  assert.equal(files.length, 3);
   assert.equal(fs.existsSync(path.join(migrationDir, "001_initial_schema.down.sql")), true);
   assert.equal(fs.existsSync(path.join(migrationDir, "002_authentication_constraints.down.sql")), true);
+  assert.equal(fs.existsSync(path.join(migrationDir, "003_session_hardening.down.sql")), true);
 });
 
 test("initial migration creates the normalized schema", { skip: !testDatabaseUrl }, async () => {

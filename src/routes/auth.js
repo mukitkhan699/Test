@@ -2,6 +2,11 @@ const express = require("express");
 const pool = require("../database/pool");
 const authService = require("../services/auth-service");
 const { createRateLimiter } = require("../middleware/rate-limit");
+const sessionService = require("../services/session-service");
+const { requireSession } = require("../middleware/authentication");
+const { requireCsrf } = require("../middleware/csrf");
+const { parseCookies, getSessionCookieOptions, clearSessionCookie } = require("../utils/cookies");
+const { requireExpectedOrigin } = require("../middleware/origin");
 
 const router = express.Router();
 
@@ -27,6 +32,8 @@ router.use((_req, _res, next) => {
   return next();
 });
 
+router.use(requireExpectedOrigin);
+
 router.post("/register", registrationLimiter, async (req, res, next) => {
   try {
     const user = await authService.register(pool, req.body);
@@ -45,11 +52,46 @@ router.post("/register", registrationLimiter, async (req, res, next) => {
 
 router.post("/login", loginLimiter, async (req, res, next) => {
   try {
-    await authService.verifyCredentials(pool, req.body);
-    res.status(200).json({ status: "authenticated" });
+    const user = await authService.verifyCredentials(pool, req.body);
+    const cookies = parseCookies(req.headers.cookie);
+    const oldSessionId = cookies[sessionService.SESSION_COOKIE_NAME];
+    const session = await sessionService.createSession(pool, {
+      userId: user.id,
+      sessionIdToRotate: oldSessionId,
+      ipAddress: req.ip,
+      userAgent: req.get("user-agent") || null,
+    });
+
+    res.setHeader("Set-Cookie", sessionService.serializeSessionCookie(session.id, session.expiresAt));
+    res.status(200).json({
+      status: "authenticated",
+      csrfToken: session.csrfToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        roles: user.roles,
+      },
+    });
   } catch (error) {
     next(error);
   }
+});
+
+router.post("/logout", requireSession, requireCsrf, async (req, res, next) => {
+  try {
+    await sessionService.invalidateSession(pool, req.auth.sessionId);
+    res.setHeader("Set-Cookie", clearSessionCookie());
+    res.status(200).json({ status: "logged_out" });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/me", requireSession, async (req, res) => {
+  res.status(200).json({
+    status: "authenticated",
+    user: req.auth.user,
+  });
 });
 
 module.exports = router;

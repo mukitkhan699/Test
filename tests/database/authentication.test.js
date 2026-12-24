@@ -8,6 +8,7 @@ const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const pool = testDatabaseUrl ? new Pool({ connectionString: testDatabaseUrl }) : null;
 
 async function resetAuthRows() {
+  await pool.query("DELETE FROM sessions");
   await pool.query("DELETE FROM article_workflow_events");
   await pool.query("DELETE FROM article_revisions");
   await pool.query("DELETE FROM articles");
