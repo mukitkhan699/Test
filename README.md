@@ -21,4 +21,17 @@ Only files that are actually present are listed as downloadable resources. The P
 
 This repository is a static site: it has no API, database, authentication provider, newsletter service, authoring system, or moderation workflow. Account links therefore explain that registration is unavailable instead of collecting credentials. Secure authoring, previews, review/approval, user accounts, and an administration interface require a backend and cannot be implemented safely using static HTML or browser storage alone.
 
-The current static publication uses the production URL `https://zunari.onrender.com/` for canonical and discovery metadata. Update the canonical URLs, sitemap, RSS feed, and robots directive together if the public domain changes.
+The public publication remains static and uses the production URL `https://zunari.onrender.com/` for canonical and discovery metadata. Update the canonical URLs, sitemap, RSS feed, and robots directive together if the public domain changes.
+
+## Backend foundation
+
+Phase B adds a Node.js/Express and PostgreSQL foundation without changing the static publication routes.
+
+```bash
+corepack enable
+corepack npm install
+npm run db:migrate
+npm start
+```
+
+See `documentation/backend-architecture.md`, `documentation/database-schema.md`, and `documentation/database-operations.md` for architecture and migration operations.

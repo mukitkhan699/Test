@@ -1,0 +1,26 @@
+{
+  "name": "zunari-knowledge-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ZUNARI Knowledge Hub backend and static publication",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "db:migrate": "node src/database/migrate.js up",
+    "db:migrate:status": "node src/database/migrate.js status",
+    "db:rollback": "node src/database/migrate.js down",
+    "test": "node --test --test-concurrency=1",
+    "test:database": "node --test --test-concurrency=1 tests/database tests/migrations"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {}
+}

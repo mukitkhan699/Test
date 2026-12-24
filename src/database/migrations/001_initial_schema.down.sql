@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS email_verification_tokens;
+DROP TABLE IF EXISTS password_reset_tokens;
+DROP TABLE IF EXISTS audit_logs;
+DROP TABLE IF EXISTS newsletter_subscribers;
+DROP TABLE IF EXISTS pdf_documents;
+DROP TABLE IF EXISTS article_workflow_events;
+DROP TABLE IF EXISTS article_revisions;
+DROP TABLE IF EXISTS media CASCADE;
+DROP TABLE IF EXISTS articles CASCADE;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS user_roles;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS roles;

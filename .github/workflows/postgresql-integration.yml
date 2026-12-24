@@ -1,0 +1,95 @@
+name: PostgreSQL integration verification
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-integration:
+    name: PostgreSQL 16 integration and migration tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zunari_test
+          POSTGRES_USER: zunari_test
+          POSTGRES_PASSWORD: zunari_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U zunari_test -d zunari_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      TEST_DATABASE_URL: postgres://zunari_test:zunari_test_ci@127.0.0.1:5432/zunari_test
+      NODE_ENV: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        env:
+          TEST_DATABASE_URL: ""
+        run: npm test
+
+      - name: Run PostgreSQL integration tests
+        shell: bash
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 tests/database tests/migrations 2>&1 | tee /tmp/postgresql-tests.log
+          if grep -q '# SKIP' /tmp/postgresql-tests.log; then
+            echo 'Unexpected skipped test in PostgreSQL integration run'
+            exit 1
+          fi
+
+      - name: Verify migration status
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: |
+          npm run db:migrate
+          npm run db:migrate
+          npm run db:migrate:status
+
+      - name: Verify migration rollback and restore
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: |
+          npm run db:rollback
+          npm run db:migrate:status
+          npm run db:migrate
+          npm run db:migrate:status
+
+      - name: Verify frontend preservation
+        run: |
+          test -f index.html
+          test -f styles.css
+          test -f script.js
+          test -f app.js
+          test -f service-worker.js
+          test -f manifest.json
+          test -f rss.xml
+          test -f sitemap.xml
+          test -f "Blogs/The Future of Gadgets: Top 5 Must-Have Tech Innovations in 2025.html"
+          grep -q 'https://zunari.onrender.com/' index.html
