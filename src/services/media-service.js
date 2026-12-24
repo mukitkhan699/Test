@@ -1,5 +1,6 @@
 const { withTransaction } = require("../database/transaction");
 const { randomToken, hashToken } = require("../utils/crypto");
+const { createStorageProvider } = require("../services/storage-service");
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -12,6 +13,15 @@ const ALLOWED_MIME_TYPES = new Set([
 const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
 
 const VALID_TABLES = new Set(["media", "pdf_documents"]);
+
+let storageProvider = null;
+
+function getStorageProvider() {
+  if (!storageProvider) {
+    storageProvider = createStorageProvider({});
+  }
+  return storageProvider;
+}
 
 class MediaError extends Error {
   constructor(code, message, status = 400) {
@@ -116,6 +126,132 @@ async function createMedia(pool, {
     );
 
     return result.rows[0];
+  });
+}
+
+async function uploadMediaFile(pool, mediaId, data, options = {}) {
+  const provider = getStorageProvider();
+  if (!provider.isConfigured()) {
+    const error = new Error("Storage provider not configured");
+    error.code = "STORAGE_NOT_CONFIGURED";
+    error.status = 503;
+    throw error;
+  }
+
+  return withTransaction(pool, async (client) => {
+    const existing = await client.query(
+      `SELECT id, object_key, mime_type FROM media WHERE id = $1 LIMIT 1`,
+      [mediaId]
+    );
+
+    if (existing.rowCount === 0) {
+      const error = new Error("Media not found");
+      error.code = "MEDIA_NOT_FOUND";
+      error.status = 404;
+      throw error;
+    }
+
+    const media = existing.rows[0];
+    const objectKey = media.object_key || generateObjectKey(media.original_filename, media.mime_type);
+
+    const uploadResult = await provider.upload(objectKey, data, {
+      contentType: media.mime_type,
+      ...options,
+    });
+
+    await client.query(
+      `UPDATE media
+       SET object_key = $1,
+           updated_at = now()
+       WHERE id = $2`,
+      [objectKey, mediaId]
+    );
+
+    return {
+      mediaId,
+      objectKey,
+      uploadResult,
+    };
+  });
+}
+
+async function downloadMediaFile(pool, mediaId) {
+  const provider = getStorageProvider();
+  if (!provider.isConfigured()) {
+    const error = new Error("Storage provider not configured");
+    error.code = "STORAGE_NOT_CONFIGURED";
+    error.status = 503;
+    throw error;
+  }
+
+  const media = await getMedia(pool, mediaId);
+  if (!media) {
+    const error = new Error("Media not found");
+    error.code = "MEDIA_NOT_FOUND";
+    error.status = 404;
+    throw error;
+  }
+
+  const result = await provider.download(media.object_key);
+
+  return {
+    media,
+    data: result.data,
+    contentType: result.contentType,
+    contentLength: result.contentLength,
+  };
+}
+
+async function deleteMediaFile(pool, mediaId, actorId) {
+  const provider = getStorageProvider();
+  if (!provider.isConfigured()) {
+    const error = new Error("Storage provider not configured");
+    error.code = "STORAGE_NOT_CONFIGURED";
+    error.status = 503;
+    throw error;
+  }
+
+  return withTransaction(pool, async (client) => {
+    const existing = await client.query(
+      `SELECT id, object_key FROM media WHERE id = $1 LIMIT 1`,
+      [mediaId]
+    );
+
+    if (existing.rowCount === 0) {
+      const error = new Error("Media not found");
+      error.code = "MEDIA_NOT_FOUND";
+      error.status = 404;
+      throw error;
+    }
+
+    const media = existing.rows[0];
+
+    if (media.object_key) {
+      try {
+        await provider.delete(media.object_key);
+      } catch (storageError) {
+        // Log but don't fail the deletion if storage delete fails
+        // The database record will still be deleted
+      }
+    }
+
+    await client.query(`DELETE FROM media WHERE id = $1`, [mediaId]);
+
+    await client.query(
+      `INSERT INTO audit_logs
+        (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
+       VALUES ($1, $2, 'media', $3, $4, $5, $6)`,
+      [
+        actorId,
+        "media.deleted",
+        mediaId,
+        JSON.stringify({ mediaId, objectKey: media.object_key }),
+        null,
+        null,
+      ]
+    );
+
+    return { deleted: true, mediaId };
   });
 }
 

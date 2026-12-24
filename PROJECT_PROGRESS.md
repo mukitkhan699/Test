@@ -3,7 +3,7 @@
 ## Repository
 - Repository: mukitkhan699/Test
 - Branch: main
-- Current commit: 758c2d4 (feat: add newsletter and subscription management (Phase E.2))
+- Current commit: 8d067af (feat: add media and PDF library API (Phase E.3))
 
 ## Completed Phases
 
@@ -16,13 +16,16 @@
 | Phase D | Article Management and Editorial Workflow | Complete | CI run #51653303278 (91 passed, 0 failed) |
 | Phase E.1 | Password Reset & Email Verification | Committed | Commit 5373ff1, CI run #22 FAILED |
 | Phase E.2 | Newsletter & Subscription Management | Committed | Commit 758c2d4, CI pending |
+| Phase E.3 | Media & PDF Library API | Committed | Commit 8d067af, CI pending |
 
-## Phase E.3 — Media and PDF Library API
+## Phase E.4 — Backblaze B2 Storage Integration
 - Status: Implemented (uncommitted), awaiting commit
-- Files: src/services/media-service.js (new), src/routes/media.js (new), src/app.js (modified)
-- Tests: tests/unit/media-service.test.js (new, 10 unit tests, all pass)
-- No new migrations (uses existing media and pdf_documents tables)
-- No new dependencies
+- Files: src/services/storage-service.js (new), src/services/media-service.js (modified), src/routes/media.js (modified), src/app.js (modified)
+- Tests: tests/unit/media-service.test.js (updated)
+- Storage provider interface: StorageProvider base class + BackblazeB2Provider implementation
+- No new dependencies (uses Node.js built-in https module)
+- No new migrations (uses existing media table)
+- Production email transport not configured — fails safely with 503
 
 ## Execution Checklist
 
@@ -31,8 +34,8 @@
 | Milestone 0 | Full Repository Audit and Phase E Preparation | Complete |
 | Milestone 1 | Phase E.1: Password Reset and Email Verification | Committed, CI failed (#22) |
 | Milestone 2 | Phase E.2: Newsletter and Subscription Management | Committed, CI pending |
-| Milestone 3 | Phase E.3: Media and PDF Library API | Implemented, not committed |
-| Milestone 4 | Phase E.4: Backblaze B2 Storage Integration | Pending |
+| Milestone 3 | Phase E.3: Media and PDF Library API | Committed, CI pending |
+| Milestone 4 | Phase E.4: Backblaze B2 Storage Integration | Implemented, not committed |
 | Milestone 5 | Phase E.5: Administrative Dashboard API Readiness | Pending |
 | Milestone 6 | Phase E.6: Distributed Rate Limiting | Pending |
 | Milestone 7 | Phase E.7: Audit Log Retention and Export | Pending |

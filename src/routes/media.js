@@ -246,4 +246,67 @@ router.post("/:id/pdf", requireSession, async (req, res, next) => {
   }
 });
 
+// PUT /api/v1/media/:id/upload — upload file data to storage (owner or admin)
+router.put("/:id/upload", requireSession, express.raw({ type: "*/*", limit: "50mb" }), async (req, res, next) => {
+  try {
+    const viewer = req.auth;
+    const media = await mediaService.getMedia(pool, req.params.id);
+    if (!media) {
+      return res.status(404).json({ error: "Media not found" });
+    }
+
+    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
+    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({ error: "Cannot modify this media" });
+    }
+
+    const result = await mediaService.uploadMediaFile(pool, req.params.id, req.body, {
+      contentType: req.get("content-type") || media.mime_type,
+    });
+
+    return res.status(200).json({
+      status: "uploaded",
+      mediaId: result.mediaId,
+      objectKey: result.objectKey,
+    });
+  } catch (error) {
+    if (error instanceof mediaService.MediaError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
+// GET /api/v1/media/:id/download — download file from storage (owner or admin)
+router.get("/:id/download", requireSession, async (req, res, next) => {
+  try {
+    const viewer = req.auth;
+    const media = await mediaService.getMedia(pool, req.params.id);
+    if (!media) {
+      return res.status(404).json({ error: "Media not found" });
+    }
+
+    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
+    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({ error: "Cannot download this media" });
+    }
+
+    const result = await mediaService.downloadMediaFile(pool, req.params.id);
+
+    res.setHeader("Content-Type", result.contentType || media.mime_type);
+    res.setHeader("Content-Length", result.contentLength);
+    res.setHeader("Content-Disposition", `attachment; filename="${media.original_filename}"`);
+    return res.status(200).send(result.data);
+  } catch (error) {
+    if (error instanceof mediaService.MediaError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    next(error);
+  }
+});
+
 module.exports = router;
