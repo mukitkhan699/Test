@@ -58,7 +58,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          node --test --test-concurrency=1 tests/database tests/migrations 2>&1 | tee /tmp/postgresql-tests.log
+          node --test --test-concurrency=1 tests/unit/*.test.js tests/database/*.test.js tests/migrations/*.test.js 2>&1 | tee /tmp/postgresql-tests.log
           if grep -q '# SKIP' /tmp/postgresql-tests.log; then
             echo 'Unexpected skipped test in PostgreSQL integration run'
             exit 1
