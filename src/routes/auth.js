@@ -1,12 +1,17 @@
 const express = require("express");
 const pool = require("../database/pool");
+const { withTransaction } = require("../database/transaction");
 const authService = require("../services/auth-service");
+const tokenService = require("../services/token-service");
+const userRepository = require("../repositories/user-repository");
 const { createRateLimiter } = require("../middleware/rate-limit");
 const sessionService = require("../services/session-service");
 const { requireSession } = require("../middleware/authentication");
 const { requireCsrf } = require("../middleware/csrf");
 const { parseCookies, getSessionCookieOptions, clearSessionCookie } = require("../utils/cookies");
 const { requireExpectedOrigin } = require("../middleware/origin");
+const { normalizeEmail } = require("../utils/validation");
+const { hashPassword, validatePasswordPolicy } = require("../utils/password");
 
 const router = express.Router();
 
@@ -20,6 +25,30 @@ const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 5,
   message: "Too many login attempts",
+});
+
+const resetRequestLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  message: "Too many password reset requests",
+});
+
+const resetConfirmLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many password reset confirmation attempts",
+});
+
+const verifyRequestLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  message: "Too many email verification requests",
+});
+
+const verifyConfirmLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many email verification confirmation attempts",
 });
 
 router.use((_req, _res, next) => {
@@ -93,5 +122,234 @@ router.get("/me", requireSession, async (req, res) => {
     user: req.auth.user,
   });
 });
+
+// POST /api/v1/auth/password-reset/request
+router.post("/password-reset/request", resetRequestLimiter, async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    if (!email) {
+      return res.status(400).json({ error: "Invalid email address" });
+    }
+
+    const user = await userRepository.findCredentialByEmail(pool, email);
+    if (!user || user.deleted_at || user.account_status !== "active") {
+      // Generic response to prevent account enumeration
+      return res.status(200).json({ status: "reset_token_requested" });
+    }
+
+    // Check email transport readiness before creating any token.
+    // In production, fail safely with 503 if delivery is unconfigured.
+    if (!tokenService.isEmailTransportReady()) {
+      return res.status(503).json({ error: "Email delivery unavailable" });
+    }
+
+    let plainToken;
+    try {
+      const created = await tokenService.createToken(pool, {
+        userId: user.id,
+        table: "password_reset_tokens",
+      });
+      plainToken = created.plainToken;
+
+      await tokenService.sendToken(email, plainToken, "password-reset");
+    } catch (error) {
+      // Delivery failed: invalidate the token so it cannot be used,
+      // then return a generic error without revealing account existence.
+      if (error.code === "EMAIL_NOT_CONFIGURED") {
+        return res.status(503).json({ error: "Email delivery unavailable" });
+      }
+      try {
+        await tokenService.revokeToken(pool, {
+          tokenId: created.tokenId,
+          table: "password_reset_tokens",
+        });
+      } catch (_revokeError) {
+        // Best-effort revocation; delivery failure is the primary error.
+      }
+      return res.status(503).json({ error: "Email delivery unavailable" });
+    }
+
+    return res.status(200).json({ status: "reset_token_requested" });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/v1/auth/password-reset/confirm
+router.post(
+  "/password-reset/confirm",
+  resetConfirmLimiter,
+  async (req, res, next) => {
+    try {
+      const { token, password } = req.body || {};
+      if (typeof token !== "string" || typeof password !== "string") {
+        return res.status(400).json({ error: "Token and password are required" });
+      }
+
+      const passwordError = validatePasswordPolicy(password);
+      if (passwordError) {
+        return res.status(400).json({ error: passwordError });
+      }
+
+      let userId;
+      try {
+        const result = await tokenService.consumeToken(pool, {
+          token,
+          table: "password_reset_tokens",
+        });
+        userId = result.userId;
+      } catch (error) {
+        if (error.code === "TOKEN_INVALID") {
+          return res.status(404).json({ error: "Invalid or expired reset token" });
+        }
+        throw error;
+      }
+
+      const passwordHash = hashPassword(password);
+
+      await withTransaction(pool, async (client) => {
+        await client.query(
+          `UPDATE users
+           SET password_hash = $1, updated_at = now()
+           WHERE id = $2`,
+          [passwordHash, userId]
+        );
+
+        await client.query(
+          `UPDATE sessions
+           SET revoked_at = COALESCE(revoked_at, now()),
+               idle_expires_at = LEAST(idle_expires_at, now())
+           WHERE user_id = $1`,
+          [userId]
+        );
+
+        await client.query(
+          `INSERT INTO audit_logs
+            (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
+           VALUES ($1, $2, 'user', $3, $4, $5, $6)`,
+          [
+            userId,
+            "password.reset",
+            userId,
+            JSON.stringify({ reason: "password_reset" }),
+            req.ip || null,
+            req.get("user-agent") || null,
+          ]
+        );
+      });
+
+      return res.status(200).json({ status: "password_reset" });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// POST /api/v1/auth/verify-email/request
+router.post("/verify-email/request", verifyRequestLimiter, async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+    if (!email) {
+      return res.status(400).json({ error: "Invalid email address" });
+    }
+
+    const user = await userRepository.findCredentialByEmail(pool, email);
+    if (!user || user.deleted_at || user.account_status !== "active") {
+      return res.status(200).json({ status: "verification_token_requested" });
+    }
+
+    // Do not issue unnecessary verification tokens for already-verified accounts
+    if (user.email_verified_at) {
+      return res.status(200).json({ status: "verification_token_requested" });
+    }
+
+    if (!tokenService.isEmailTransportReady()) {
+      return res.status(503).json({ error: "Email delivery unavailable" });
+    }
+
+    let plainToken;
+    try {
+      const created = await tokenService.createToken(pool, {
+        userId: user.id,
+        table: "email_verification_tokens",
+      });
+      plainToken = created.plainToken;
+
+      await tokenService.sendToken(email, plainToken, "verify-email");
+    } catch (error) {
+      if (error.code === "EMAIL_NOT_CONFIGURED") {
+        return res.status(503).json({ error: "Email delivery unavailable" });
+      }
+      try {
+        await tokenService.revokeToken(pool, {
+          tokenId: created.tokenId,
+          table: "email_verification_tokens",
+        });
+      } catch (_revokeError) {
+        // Best-effort revocation.
+      }
+      return res.status(503).json({ error: "Email delivery unavailable" });
+    }
+
+    return res.status(200).json({ status: "verification_token_requested" });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// POST /api/v1/auth/verify-email/confirm
+router.post(
+  "/verify-email/confirm",
+  verifyConfirmLimiter,
+  async (req, res, next) => {
+    try {
+      const { token } = req.body || {};
+      if (typeof token !== "string") {
+        return res.status(400).json({ error: "Token is required" });
+      }
+
+      let userId;
+      try {
+        const result = await tokenService.consumeToken(pool, {
+          token,
+          table: "email_verification_tokens",
+        });
+        userId = result.userId;
+      } catch (error) {
+        if (error.code === "TOKEN_INVALID") {
+          return res.status(404).json({ error: "Invalid or expired verification token" });
+        }
+        throw error;
+      }
+
+      await withTransaction(pool, async (client) => {
+        await client.query(
+          `UPDATE users
+           SET email_verified_at = now(), updated_at = now()
+           WHERE id = $1`,
+          [userId]
+        );
+
+        await client.query(
+          `INSERT INTO audit_logs
+            (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
+           VALUES ($1, $2, 'user', $3, $4, $5, $6)`,
+          [
+            userId,
+            "email.verified",
+            userId,
+            JSON.stringify({ reason: "email_verification" }),
+            req.ip || null,
+            req.get("user-agent") || null,
+          ]
+        );
+      });
+
+      return res.status(200).json({ status: "email_verified" });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
 
 module.exports = router;
