@@ -3,6 +3,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     "users.manage",
     "roles.manage",
     "accounts.manage",
+    "articles.create",
     "articles.manage",
     "articles.approve",
     "articles.publish",

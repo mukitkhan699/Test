@@ -170,6 +170,22 @@ async function listArticles(pool, query, auth) {
   });
 }
 
+/**
+ * Edit an article under optimistic-concurrency protection.
+ *
+ * Concurrency safety is guaranteed by:
+ *   1. SELECT ... FOR UPDATE on the article row (acquired below within this
+ *      transaction), which serializes concurrent writers at the database level;
+ *   2. the If-Match precondition checked against the article's updated_at before
+ *      any mutation, rejecting edits against a stale version with 409.
+ *
+ * The database-level WHERE updated_at = $2 guard is intentionally not repeated in
+ * updateArticle: PostgreSQL timestamptz stores microsecond precision while JS
+ * Date serializes only to milliseconds, so an equality comparison against a
+ * previously-read value would spuriously fail on successful edits. FOR UPDATE +
+ * If-Match provide equivalent lost-update protection without the precision
+ * mismatch.
+ */
 async function editArticle(pool, { articleId, auth, input, ifMatch }) {
   const viewer = viewerFromAuth(auth);
   const isAdmin = authorization.hasRole(viewer.roles, "administrator");
@@ -262,8 +278,7 @@ async function editArticle(pool, { articleId, auth, input, ifMatch }) {
       }
     }
 
-    const updated = await articleRepository.updateArticle(client, articleId, updates,
-      article.updated_at);
+    const updated = await articleRepository.updateArticle(client, articleId, updates);
     if (!updated) {
       throw new ArticleError("CONFLICT", "Article was modified by another user", 409);
     }

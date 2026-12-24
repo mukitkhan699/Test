@@ -58,8 +58,8 @@ test("editor permissions: review, request changes, approve, publish, archive, no
   assert.equal(authorization.hasPermission(["editor"], "articles.create"), false);
 });
 
-test("administrator has article manage/approve/publish/archive permissions", () => {
-  for (const permission of ["articles.manage", "articles.approve", "articles.publish", "articles.archive"]) {
+test("administrator has article manage/create/approve/publish/archive permissions", () => {
+  for (const permission of ["articles.manage", "articles.create", "articles.approve", "articles.publish", "articles.archive"]) {
     assert.equal(authorization.hasPermission(["administrator"], permission), true);
   }
   // Administrators also bypass ownership/state checks via role authority.

@@ -86,20 +86,20 @@ async function createPublishedArticle(slug) {
   const authorId = await createUser(`pub-${slug}@example.test`, "contributor");
   const editorId = await createUser(`pub-edit-${slug}@example.test`, "editor");
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug }),
   });
   await articleService.submitArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
   });
   await articleService.approveArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: editorId }, roles: ["editor"] },
+    auth: { user: { id: editorId, roles: ["editor"] } },
   });
   const published = await articleService.publishArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: editorId }, roles: ["editor"] },
+    auth: { user: { id: editorId, roles: ["editor"] } },
   });
   return { article: published, authorId, editorId };
 }
@@ -133,9 +133,9 @@ test("contributor can create, editor cannot create, administrator can create", {
   const editorId = await createUser("e@example.test", "editor");
   const adminId = await createUser("a@example.test", "administrator");
 
-  const contributor = { user: { id: contributorId }, roles: ["contributor"] };
-  const editor = { user: { id: editorId }, roles: ["editor"] };
-  const administrator = { user: { id: adminId }, roles: ["administrator"] };
+  const contributor = { user: { id: contributorId, roles: ["contributor"] } };
+  const editor = { user: { id: editorId, roles: ["editor"] } };
+  const administrator = { user: { id: adminId, roles: ["administrator"] } };
 
   await assert.rejects(
     articleService.createArticle(pool, { auth: editor, input: articleInput({ slug: "editor-article" }) }),
@@ -158,7 +158,7 @@ test("revision number one is created on article creation", { skip: !pool }, asyn
   await resetRows();
   const contributorId = await createUser("rev@example.test", "contributor");
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: contributorId }, roles: ["contributor"] },
+    auth: { user: { id: contributorId, roles: ["contributor"] } },
     input: articleInput({ slug: "rev-article" }),
   });
   const revisions = await articleService.listRevisions(pool, article.id);
@@ -198,7 +198,7 @@ test("invalid CSRF token is rejected on every mutating endpoint", { skip: !pool 
   const contributorId = await createUser("csrf-all@example.test", "contributor");
   const { sessionId, csrfToken } = await createSession(contributorId);
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: contributorId }, roles: ["contributor"] },
+    auth: { user: { id: contributorId, roles: ["contributor"] } },
     input: articleInput({ slug: "csrf-article" }),
   });
 
@@ -251,7 +251,7 @@ test("contributor cannot edit another contributor's draft", { skip: !pool }, asy
   const { sessionId, csrfToken } = await createSession(otherId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: ownerId }, roles: ["contributor"] },
+    auth: { user: { id: ownerId, roles: ["contributor"] } },
     input: articleInput({ slug: "owned-draft" }),
   });
 
@@ -269,7 +269,7 @@ test("contributor submits their own draft (draft -> submitted)", { skip: !pool }
   const { sessionId, csrfToken } = await createSession(contributorId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: contributorId }, roles: ["contributor"] },
+    auth: { user: { id: contributorId, roles: ["contributor"] } },
     input: articleInput({ slug: "submit-article" }),
   });
 
@@ -293,12 +293,12 @@ test("contributor cannot submit an already submitted article", { skip: !pool }, 
   const { sessionId, csrfToken } = await createSession(contributorId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: contributorId }, roles: ["contributor"] },
+    auth: { user: { id: contributorId, roles: ["contributor"] } },
     input: articleInput({ slug: "resubmit-article" }),
   });
   await articleService.submitArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: contributorId }, roles: ["contributor"] },
+    auth: { user: { id: contributorId, roles: ["contributor"] } },
   });
 
   const res = await request("POST", `/api/v1/articles/${article.id}/submit`, {
@@ -313,7 +313,7 @@ test("contributor cannot publish or approve", { skip: !pool }, async () => {
   const { sessionId, csrfToken } = await createSession(contributorId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: contributorId }, roles: ["contributor"] },
+    auth: { user: { id: contributorId, roles: ["contributor"] } },
     input: articleInput({ slug: "cant-pub-article" }),
   });
 
@@ -339,12 +339,12 @@ test("editor requests changes with feedback (submitted -> changes_requested)", {
   const { sessionId, csrfToken } = await createSession(editorId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug: "ed-article" }),
   });
   await articleService.submitArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
   });
 
   const res = await request("POST", `/api/v1/articles/${article.id}/request-changes`, {
@@ -394,12 +394,12 @@ test("editor approves another contributor's submission (submitted -> approved)",
   const { sessionId, csrfToken } = await createSession(editorId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug: "ap-article" }),
   });
   await articleService.submitArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
   });
 
   const res = await request("POST", `/api/v1/articles/${article.id}/approve`, {
@@ -422,16 +422,16 @@ test("editor publishes an approved article (approved -> published)", { skip: !po
   const { sessionId, csrfToken } = await createSession(editorId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug: "pub-article" }),
   });
   await articleService.submitArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
   });
   await articleService.approveArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: editorId }, roles: ["editor"] },
+    auth: { user: { id: editorId, roles: ["editor"] } },
   });
 
   const res = await request("POST", `/api/v1/articles/${article.id}/publish`, {
@@ -449,12 +449,12 @@ test("editor cannot publish an article that is not approved", { skip: !pool }, a
   const { sessionId, csrfToken } = await createSession(editorId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug: "nopub-article" }),
   });
   await articleService.submitArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
   });
 
   const res = await request("POST", `/api/v1/articles/${article.id}/publish`, {
@@ -470,20 +470,20 @@ test("editor archives a published article (published -> archived)", { skip: !poo
   const { sessionId, csrfToken } = await createSession(editorId);
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug: "arc-article" }),
   });
   await articleService.submitArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
   });
   await articleService.approveArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: editorId }, roles: ["editor"] },
+    auth: { user: { id: editorId, roles: ["editor"] } },
   });
   await articleService.publishArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: editorId }, roles: ["editor"] },
+    auth: { user: { id: editorId, roles: ["editor"] } },
   });
 
   const res = await request("POST", `/api/v1/articles/${article.id}/archive`, {
@@ -505,7 +505,7 @@ test("published articles are publicly visible; unpublished are not", { skip: !po
 
   const { article: published } = await createPublishedArticle("vis-published");
   const draft = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug: "vis-draft" }),
   });
 
@@ -536,11 +536,11 @@ test("contributor sees their own unpublished articles in the list", { skip: !poo
   const { sessionId } = await createSession(ownerId);
 
   await articleService.createArticle(pool, {
-    auth: { user: { id: ownerId }, roles: ["contributor"] },
+    auth: { user: { id: ownerId, roles: ["contributor"] } },
     input: articleInput({ slug: "own-1" }),
   });
   await articleService.createArticle(pool, {
-    auth: { user: { id: otherId }, roles: ["contributor"] },
+    auth: { user: { id: otherId, roles: ["contributor"] } },
     input: articleInput({ slug: "own-2" }),
   });
 
@@ -562,16 +562,16 @@ test("revisions and workflow history are visible to authorized roles", { skip: !
   const readerId = await createUser("hist-reader@example.test", "reader");
 
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug: "hist-article" }),
   });
   await articleService.submitArticle(pool, {
     articleId: article.id,
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
   });
   await articleService.requestChanges(pool, {
     articleId: article.id,
-    auth: { user: { id: editorId }, roles: ["editor"] },
+    auth: { user: { id: editorId, roles: ["editor"] } },
     comment: "Please revise.",
   });
 
@@ -588,7 +588,7 @@ test("revisions history requires authentication", { skip: !pool }, async () => {
   await resetRows();
   const authorId = await createUser("hist2@example.test", "contributor");
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
     input: articleInput({ slug: "hist2-article" }),
   });
   const res = await request("GET", `/api/v1/articles/${article.id}/revisions`);
@@ -639,7 +639,7 @@ test("concurrent edits serialize revision numbers without a 500", { skip: !pool 
   await resetRows();
   const contributorId = await createUser("conc@example.test", "contributor");
   const article = await articleService.createArticle(pool, {
-    auth: { user: { id: contributorId }, roles: ["contributor"] },
+    auth: { user: { id: contributorId, roles: ["contributor"] } },
     input: articleInput({ slug: "conc-article" }),
   });
 
@@ -688,7 +688,7 @@ test("concurrent edits serialize revision numbers without a 500", { skip: !pool 
 test("duplicate slug creation rolls back and leaves no partial record", { skip: !pool }, async () => {
   await resetRows();
   const contributorId = await createUser("tx@example.test", "contributor");
-  const auth = { user: { id: contributorId }, roles: ["contributor"] };
+  const auth = { user: { id: contributorId, roles: ["contributor"] } };
 
   await articleService.createArticle(pool, { auth, input: articleInput({ slug: "tx-slug" }) });
   await assert.rejects(
@@ -733,8 +733,8 @@ test("list endpoint paginates results", { skip: !pool }, async () => {
   await resetRows();
   const authorId = await createUser("page@example.test", "contributor");
   const editorId = await createUser("page-edit@example.test", "editor");
-  const authorAuth = { user: { id: authorId }, roles: ["contributor"] };
-  const editorAuth = { user: { id: editorId }, roles: ["editor"] };
+  const authorAuth = { user: { id: authorId, roles: ["contributor"] } };
+  const editorAuth = { user: { id: editorId, roles: ["editor"] } };
 
   for (let i = 0; i < 5; i++) {
     const article = await articleService.createArticle(pool, {

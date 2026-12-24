@@ -86,7 +86,24 @@ async function findArticleBySlug(db, slug) {
   return result.rows[0] || null;
 }
 
-async function updateArticle(db, id, values, currentUpdatedAt) {
+/**
+ * Update an article row by ID.
+ *
+ * Concurrency safety is guaranteed by the combination of:
+ *   1. SELECT ... FOR UPDATE on the article row (acquired in editArticle before
+ *      any mutation, within the same transaction), which serializes concurrent
+ *      writers at the database level; and
+ *   2. the If-Match / updated_at precondition checked in editArticle before the
+ *      update, which rejects edits against a stale article version with 409.
+ *
+ * The previous WHERE updated_at = $2 guard is intentionally omitted: PostgreSQL
+ * timestamptz stores microsecond precision while JS Date serializes only to
+ * milliseconds, so an equality comparison against a value read earlier would
+ * spuriously fail on successful edits (false 409). The FOR UPDATE row lock plus
+ * If-Match check provide equivalent lost-update protection without the
+ * precision mismatch.
+ */
+async function updateArticle(db, id, values) {
   const setParts = [];
   const params = [];
   let paramIndex = 1;
@@ -95,11 +112,11 @@ async function updateArticle(db, id, values, currentUpdatedAt) {
     params.push(value);
   }
   setParts.push("updated_at = now()");
-  params.push(id, currentUpdatedAt);
+  params.push(id);
   const result = await db.query(
     `UPDATE articles
      SET ${setParts.join(", ")}
-     WHERE id = $${paramIndex} AND updated_at = $${paramIndex + 1}
+     WHERE id = $${paramIndex}
      RETURNING ${ARTICLE_COLUMNS}`,
     params
   );
