@@ -64,16 +64,18 @@ async function getArticleOwnership(pool, articleId) {
   return result.rows[0] || null;
 }
 
+const SUBMITTED_LIKE = Object.freeze(["submitted", "pending_review"]);
+
 function canAccessArticle(poolOrArticle, roles, action, article) {
   if (!article) return false;
   if (hasRole(roles, "administrator")) return true;
   if (hasRole(roles, "editor")
       && ["review", "request_changes", "approve", "publish", "archive"].includes(action)) {
-    if (action === "review" && article.status === "pending_review") return true;
+    if (action === "review" && SUBMITTED_LIKE.includes(article.status)) return true;
     if (["request_changes", "approve"].includes(action)
-        && ["pending_review", "changes_requested", "approved"].includes(article.status)) return true;
+        && [...SUBMITTED_LIKE, "changes_requested", "approved"].includes(article.status)) return true;
     if (action === "publish" && article.status === "approved") return true;
-    if (action === "archive" && article.status !== "draft") return true;
+    if (action === "archive" && article.status !== "draft" && article.status !== "archived") return true;
   }
   if (hasRole(roles, "contributor")
       && ["view", "edit", "submit", "history"].includes(action)) {

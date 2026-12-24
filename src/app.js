@@ -4,6 +4,7 @@ const helmet = require("helmet");
 const pool = require("./database/pool");
 const authRouter = require("./routes/auth");
 const adminRouter = require("./routes/admin");
+const articlesRouter = require("./routes/articles");
 const { errorHandler } = require("./middleware/error-handler");
 
 function createApp() {
@@ -25,6 +26,7 @@ function createApp() {
 
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/admin", adminRouter);
+  app.use("/api/v1/articles", articlesRouter);
 
   app.use(express.static(path.join(__dirname, ".."), {
     dotfiles: "deny",
