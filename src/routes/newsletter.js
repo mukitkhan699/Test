@@ -15,18 +15,21 @@ const subscribeLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 5,
   message: "Too many subscription requests",
+  pool,
 });
 
 const unsubscribeLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: "Too many unsubscribe requests",
+  pool,
 });
 
 const verifyLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: "Too many verification attempts",
+  pool,
 });
 
 // POST /api/v1/newsletter/subscribe

@@ -19,36 +19,42 @@ const registrationLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: "Too many registration attempts",
+  pool,
 });
 
 const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 5,
   message: "Too many login attempts",
+  pool,
 });
 
 const resetRequestLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 3,
   message: "Too many password reset requests",
+  pool,
 });
 
 const resetConfirmLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: "Too many password reset confirmation attempts",
+  pool,
 });
 
 const verifyRequestLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 3,
   message: "Too many email verification requests",
+  pool,
 });
 
 const verifyConfirmLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: "Too many email verification confirmation attempts",
+  pool,
 });
 
 router.use((_req, _res, next) => {

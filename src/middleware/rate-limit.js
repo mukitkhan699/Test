@@ -1,4 +1,26 @@
-function createRateLimiter({ windowMs, max, message }) {
+const { RateLimiter } = require("../services/rate-limit-service");
+
+/**
+ * Create a rate limiter middleware.
+ *
+ * If a PostgreSQL pool is provided, uses a distributed PostgreSQL-backed
+ * rate limiter with row-level locking for multi-instance safety.
+ * Otherwise, falls back to a process-local in-memory limiter.
+ *
+ * @param {Object} options
+ * @param {number} options.windowMs - Window duration in milliseconds
+ * @param {number} options.max - Maximum requests per window
+ * @param {string} options.message - Error message for rate-limited responses
+ * @param {Object} [options.pool] - PostgreSQL pool for distributed rate limiting
+ * @returns {Function} Express middleware function
+ */
+function createRateLimiter({ windowMs, max, message, pool }) {
+  if (pool) {
+    const rateLimiter = new RateLimiter({ windowMs, max, message, pool });
+    return rateLimiter.middleware.bind(rateLimiter);
+  }
+
+  // Fallback: process-local in-memory rate limiter
   const attempts = new Map();
   let lastCleanup = Date.now();
 
