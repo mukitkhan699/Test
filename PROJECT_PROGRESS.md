@@ -3,37 +3,39 @@
 ## Repository
 - Repository: mukitkhan699/Test
 - Branch: main
-- Current commit: 90e43a6 (fix: correct auth fixture structure in article visibility test)
+- Current commit: 5373ff1 (feat: add password reset and email verification (Phase E.1))
 
 ## Completed Phases
 
 | Phase | Name | Status | Evidence |
 |-------|------|--------|----------|
-| Phase B | PostgreSQL Foundation | Complete | Migrations 001-004, CI run #51606306090 (50 passed, 0 failed) |
-| Phase C1 | Authentication Foundation | Complete | src/services/auth-service.js, register/login/logout/me |
-| Phase C2 | Secure Session Management | Complete | src/services/session-service.js, PostgreSQL-backed sessions |
-| Phase C3 | RBAC and Account Security | Complete | src/services/authorization-service.js, admin routes |
-| Phase D | Article Management and Editorial Workflow | Complete | CI run #51653303278 (91 passed, 0 failed, 0 skipped) |
+| Phase B | PostgreSQL Foundation | Complete | Migrations 001-004 |
+| Phase C1 | Authentication Foundation | Complete | src/services/auth-service.js |
+| Phase C2 | Secure Session Management | Complete | src/services/session-service.js |
+| Phase C3 | RBAC and Account Security | Complete | src/services/authorization-service.js |
+| Phase D | Article Management and Editorial Workflow | Complete | CI run #51653303278 (91 passed, 0 failed) |
+| Phase E.1 | Password Reset & Email Verification | Committed | Commit 5373ff1, CI run #22 FAILED (investigating) |
 
-## Phase E — In Progress
+## Phase E.2 — Newsletter and Subscription Management
+- Status: Implemented (uncommitted), awaiting commit
+- Files: src/services/newsletter-service.js (new), src/routes/newsletter.js (new), src/app.js (modified), src/services/authorization-service.js (modified)
+- Tests: tests/unit/newsletter-service.test.js (new, 5 unit tests, all pass)
 
-### Phase E.1 — Password Reset & Email Verification
-- Status: Implemented (uncommitted), awaiting CI verification
-- Files: src/services/token-service.js, src/routes/auth.js (modified)
-- Tests: tests/unit/token-service.test.js, tests/database/auth-reset.test.js
-- Unit tests: 9 passed, 0 failed
-- Integration tests: Written but not yet run against PostgreSQL (no local PG available)
+## Execution Checklist
 
-### Remaining Milestones (Not Started)
-- Milestone 2: Phase E.2 — Newsletter and Subscription Management
-- Milestone 3: Phase E.3 — Media and PDF Library API
-- Milestone 4: Phase E.4 — Backblaze B2 Storage Integration
-- Milestone 5: Phase E.5 — Administrative Dashboard API Readiness
-- Milestone 6: Phase E.6 — Distributed Rate Limiting
-- Milestone 7: Phase E.7 — Audit Log Retention and Export
-- Milestone 8: Phase E.8 — Initial Administrator Provisioning
-- Milestone 9: Cross-Phase Security and Integration Audit
-- Milestone 10: Final CI, Documentation, and Release Readiness
+| Milestone | Name | Status |
+|-----------|------|--------|
+| Milestone 0 | Full Repository Audit and Phase E Preparation | Complete |
+| Milestone 1 | Phase E.1: Password Reset and Email Verification | Committed, CI failed (#22) |
+| Milestone 2 | Phase E.2: Newsletter and Subscription Management | Implemented, not committed |
+| Milestone 3 | Phase E.3: Media and PDF Library API | Pending |
+| Milestone 4 | Phase E.4: Backblaze B2 Storage Integration | Pending |
+| Milestone 5 | Phase E.5: Administrative Dashboard API Readiness | Pending |
+| Milestone 6 | Phase E.6: Distributed Rate Limiting | Pending |
+| Milestone 7 | Phase E.7: Audit Log Retention and Export | Pending |
+| Milestone 8 | Phase E.8: Initial Administrator Provisioning | Pending |
+| Milestone 9 | Cross-Phase Security and Integration Audit | Pending |
+| Milestone 10 | Final CI, Documentation, and Release Readiness | Pending |
 
 ## Execution Rules
 - Milestones executed strictly in numerical order

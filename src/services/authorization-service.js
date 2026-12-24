@@ -11,6 +11,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     "media.manage",
     "audit.read",
     "settings.manage",
+    "newsletter.manage",
   ]),
   editor: Object.freeze([
     "articles.view_submitted",
@@ -19,6 +20,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     "articles.approve",
     "articles.publish",
     "articles.archive",
+    "newsletter.manage",
   ]),
   contributor: Object.freeze([
     "articles.create",
