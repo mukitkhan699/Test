@@ -3,7 +3,7 @@
 ## Repository
 - Repository: mukitkhan699/Test
 - Branch: main
-- Current commit: 8d067af (feat: add media and PDF library API (Phase E.3))
+- Current commit: 000010f (feat: add Backblaze B2 storage integration (Phase E.4))
 
 ## Completed Phases
 
@@ -17,15 +17,21 @@
 | Phase E.1 | Password Reset & Email Verification | Committed | Commit 5373ff1, CI run #22 FAILED |
 | Phase E.2 | Newsletter & Subscription Management | Committed | Commit 758c2d4, CI pending |
 | Phase E.3 | Media & PDF Library API | Committed | Commit 8d067af, CI pending |
+| Phase E.4 | Backblaze B2 Storage Integration | Committed | Commit 000010f, CI pending |
 
-## Phase E.4 — Backblaze B2 Storage Integration
+## Phase E.5 — Administrative Dashboard API Readiness
 - Status: Implemented (uncommitted), awaiting commit
-- Files: src/services/storage-service.js (new), src/services/media-service.js (modified), src/routes/media.js (modified), src/app.js (modified)
-- Tests: tests/unit/media-service.test.js (updated)
-- Storage provider interface: StorageProvider base class + BackblazeB2Provider implementation
-- No new dependencies (uses Node.js built-in https module)
-- No new migrations (uses existing media table)
-- Production email transport not configured — fails safely with 503
+- Files: src/services/dashboard-service.js (new), src/routes/dashboard.js (new), src/app.js (modified)
+- Tests: No new unit tests yet (dashboard service uses pool queries, needs DB for integration tests)
+- Endpoints:
+  - GET /api/v1/admin/dashboard/summary — overall dashboard summary
+  - GET /api/v1/admin/dashboard/users — user statistics
+  - GET /api/v1/admin/dashboard/articles — article statistics
+  - GET /api/v1/admin/dashboard/workflow — editorial workflow statistics
+  - GET /api/v1/admin/dashboard/newsletter — subscriber statistics
+  - GET /api/v1/admin/dashboard/media — media statistics
+  - GET /api/v1/admin/dashboard/audit — audit event summary
+- All endpoints require authentication + audit.read permission
 
 ## Execution Checklist
 
@@ -33,10 +39,10 @@
 |-----------|------|--------|
 | Milestone 0 | Full Repository Audit and Phase E Preparation | Complete |
 | Milestone 1 | Phase E.1: Password Reset and Email Verification | Committed, CI failed (#22) |
-| Milestone 2 | Phase E.2: Newsletter and Subscription Management | Committed, CI pending |
-| Milestone 3 | Phase E.3: Media and PDF Library API | Committed, CI pending |
-| Milestone 4 | Phase E.4: Backblaze B2 Storage Integration | Implemented, not committed |
-| Milestone 5 | Phase E.5: Administrative Dashboard API Readiness | Pending |
+| Milestone 2 | Phase E.2: Newsletter and Subscription Management | Committed, CI failed (#23) |
+| Milestone 3 | Phase E.3: Media and PDF Library API | Committed, CI pending (#24) |
+| Milestone 4 | Phase E.4: Backblaze B2 Storage Integration | Committed, CI pending |
+| Milestone 5 | Phase E.5: Administrative Dashboard API Readiness | Implemented, not committed |
 | Milestone 6 | Phase E.6: Distributed Rate Limiting | Pending |
 | Milestone 7 | Phase E.7: Audit Log Retention and Export | Pending |
 | Milestone 8 | Phase E.8: Initial Administrator Provisioning | Pending |
