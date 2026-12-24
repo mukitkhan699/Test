@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const http = require("node:http");
 const { Pool } = require("pg");
 const { migrateUp } = require("../../src/database/migrate");
 const sessionService = require("../../src/services/session-service");
@@ -106,13 +107,19 @@ async function createPublishedArticle(slug) {
 test.before(async () => {
   if (!pool) return;
   await migrateUp(pool);
-  server = createApp.listen(0);
+  const app = createApp();
+  server = http.createServer(app);
+  await new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
   const address = server.address();
-  baseUrl = `http://127.0.0.1:${address.port}`;
+  baseUrl = `http://127.0.0.1:${typeof address === "string" ? address.split(":").pop() : address.port}`;
 });
 
 test.after(async () => {
-  if (server) server.close();
+  if (server) {
+    await new Promise((resolve) => server.close(resolve));
+  }
   if (pool) await pool.end();
 });
 
