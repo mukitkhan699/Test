@@ -24,14 +24,7 @@
 ## Phase E.7 — Audit Log Retention and Export
 - Status: Implemented (uncommitted), awaiting commit
 - Files: src/services/audit-service.js (new), src/routes/audit.js (new), src/app.js (modified)
-- Endpoints:
-  - GET /api/v1/admin/audit/export — export audit logs with filtering (date, action, entityType, actorId)
-  - GET /api/v1/admin/audit/stats — audit statistics by action
-  - GET /api/v1/admin/audit/retention-policy — retention policy info
-  - POST /api/v1/admin/audit/cleanup — cleanup expired audit logs (admin only)
-- Retention: 90 days default, used logs cleaned after 30 days, expired unused after 7 days
-- All endpoints require authentication + audit.read permission
-- No new dependencies or migrations required
+- Tests: None yet (DB-dependent, needs PostgreSQL)
 
 ## Execution Checklist
 

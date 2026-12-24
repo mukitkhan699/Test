@@ -9,6 +9,7 @@ const newsletterRouter = require("./routes/newsletter");
 const mediaRouter = require("./routes/media");
 const dashboardRouter = require("./routes/dashboard");
 const auditRouter = require("./routes/audit");
+const adminProvisionRouter = require("./routes/admin-provision");
 const { errorHandler } = require("./middleware/error-handler");
 
 function createApp() {
@@ -35,6 +36,7 @@ function createApp() {
   app.use("/api/v1/media", mediaRouter);
   app.use("/api/v1/admin/dashboard", dashboardRouter);
   app.use("/api/v1/admin/audit", auditRouter);
+  app.use("/api/v1/admin/provision", adminProvisionRouter);
 
   app.use(express.static(path.join(__dirname, ".."), {
     dotfiles: "deny",
