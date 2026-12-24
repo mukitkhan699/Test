@@ -57,7 +57,7 @@ test("absolute and inactivity expiry reject sessions", { skip: !testDatabaseUrl 
   await pool.query(
     `UPDATE sessions
      SET expires_at = created_at + interval '1 second',
-         idle_expires_at = created_at + interval '1 second'
+         idle_expires_at = created_at
      WHERE user_id = $1`,
     [userId]
   );
@@ -67,7 +67,7 @@ test("absolute and inactivity expiry reject sessions", { skip: !testDatabaseUrl 
   const idleSession = await sessionService.createSession(pool, { userId });
   await pool.query(
     `UPDATE sessions
-     SET idle_expires_at = created_at + interval '1 second'
+     SET idle_expires_at = created_at
      WHERE user_id = $1`,
     [userId]
   );
@@ -116,7 +116,7 @@ test("cleanup removes expired and revoked sessions", { skip: !testDatabaseUrl },
   await sessionService.createSession(pool, { userId });
   await pool.query(
     `UPDATE sessions
-     SET idle_expires_at = created_at + interval '1 second'
+     SET idle_expires_at = created_at
      WHERE user_id = $1`,
     [userId]
   );
