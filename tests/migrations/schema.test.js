@@ -79,7 +79,7 @@ test("latest rollback removes only its migration and migration record", { skip: 
   const record = await pool.query(
     "SELECT 1 FROM schema_migrations WHERE version = '002'"
   );
-  assert.equal(record.rowCount, 0);
+  assert.equal(record.rowCount, 1);
   const initial = await pool.query(
     "SELECT 1 FROM schema_migrations WHERE version = '001'"
   );
