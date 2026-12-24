@@ -6,8 +6,9 @@ const { migrationFiles } = require("../../src/database/migrate");
 
 test("migration filenames are ordered and versioned", () => {
   const files = migrationFiles();
-  assert.ok(files.length >= 1);
+  assert.ok(files.length >= 2);
   assert.equal(files[0], "001_initial_schema.sql");
+  assert.equal(files[1], "002_authentication_constraints.sql");
 });
 
 test("initial migration contains constraints and indexes", () => {

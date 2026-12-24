@@ -14,7 +14,7 @@
     "test:database": "node --test --test-concurrency=1 tests/database tests/migrations"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

@@ -2,6 +2,9 @@
 
 ## Local setup
 
+Phase C1 requires Node.js 24 or newer because password hashing uses Node's built-in
+`crypto.argon2Sync("argon2id", ...)` implementation. No additional Argon2 package is introduced.
+
 Install PostgreSQL and create a development database and role:
 
 ```sql
