@@ -1,8 +1,11 @@
 const express = require("express");
 const pool = require("../database/pool");
 const provisionService = require("../services/admin-provision-service");
+const { requireExpectedOrigin } = require("../middleware/origin");
 
 const router = express.Router();
+
+router.use(requireExpectedOrigin);
 
 // POST /api/v1/admin/provision — initial administrator provisioning (one-time)
 router.post("/provision", async (req, res, next) => {
