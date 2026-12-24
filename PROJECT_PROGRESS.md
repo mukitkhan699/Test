@@ -3,7 +3,7 @@
 ## Repository
 - Repository: mukitkhan699/Test
 - Branch: main
-- Current commit: f4003e8 (feat: add administrative dashboard API (Phase E.5))
+- Current commit: 2fec7ac (feat: add distributed rate limiting (Phase E.6))
 
 ## Completed Phases
 
@@ -19,15 +19,19 @@
 | Phase E.3 | Media & PDF Library API | Committed | Commit 8d067af, CI pending |
 | Phase E.4 | Backblaze B2 Storage Integration | Committed | Commit 000010f, CI pending |
 | Phase E.5 | Administrative Dashboard API Readiness | Committed | Commit f4003e8, CI pending |
+| Phase E.6 | Distributed Rate Limiting | Committed | Commit 2fec7ac, CI pending |
 
-## Phase E.6 — Distributed Rate Limiting
+## Phase E.7 — Audit Log Retention and Export
 - Status: Implemented (uncommitted), awaiting commit
-- Files: src/services/rate-limit-service.js (new), src/middleware/rate-limit.js (modified), src/routes/auth.js (modified), src/routes/newsletter.js (modified)
-- Tests: tests/unit/rate-limit-service.test.js (new, 10 unit tests, all pass)
-- Migration: src/database/migrations/006_rate_limits.sql (new)
-- PostgreSQL-backed rate limiter with FOR UPDATE equivalent (INSERT ON CONFLICT)
-- Local in-memory fallback when database unavailable
-- No new dependencies (uses existing pg pool)
+- Files: src/services/audit-service.js (new), src/routes/audit.js (new), src/app.js (modified)
+- Endpoints:
+  - GET /api/v1/admin/audit/export — export audit logs with filtering (date, action, entityType, actorId)
+  - GET /api/v1/admin/audit/stats — audit statistics by action
+  - GET /api/v1/admin/audit/retention-policy — retention policy info
+  - POST /api/v1/admin/audit/cleanup — cleanup expired audit logs (admin only)
+- Retention: 90 days default, used logs cleaned after 30 days, expired unused after 7 days
+- All endpoints require authentication + audit.read permission
+- No new dependencies or migrations required
 
 ## Execution Checklist
 
@@ -39,8 +43,8 @@
 | Milestone 3 | Phase E.3: Media and PDF Library API | Committed, CI pending (#24) |
 | Milestone 4 | Phase E.4: Backblaze B2 Storage Integration | Committed, CI pending |
 | Milestone 5 | Phase E.5: Administrative Dashboard API Readiness | Committed, CI pending |
-| Milestone 6 | Phase E.6: Distributed Rate Limiting | Implemented, not committed |
-| Milestone 7 | Phase E.7: Audit Log Retention and Export | Pending |
+| Milestone 6 | Phase E.6: Distributed Rate Limiting | Committed, CI pending |
+| Milestone 7 | Phase E.7: Audit Log Retention and Export | Implemented, not committed |
 | Milestone 8 | Phase E.8: Initial Administrator Provisioning | Pending |
 | Milestone 9 | Cross-Phase Security and Integration Audit | Pending |
 | Milestone 10 | Final CI, Documentation, and Release Readiness | Pending |
