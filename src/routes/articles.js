@@ -1,7 +1,7 @@
 const express = require("express");
 const pool = require("../database/pool");
 const articleService = require("../services/article-service");
-const { requireSession } = require("../middleware/authentication");
+const { requireSession, optionalSession } = require("../middleware/authentication");
 const { requireCsrf } = require("../middleware/csrf");
 const { requirePermission } = require("../middleware/require-permission");
 const { requireExpectedOrigin } = require("../middleware/origin");
@@ -18,7 +18,7 @@ function handleError(error, _req, res, next) {
 }
 
 // GET /api/v1/articles — published articles publicly; role-based visibility when authenticated.
-router.get("/", async (req, res, next) => {
+router.get("/", optionalSession, async (req, res, next) => {
   try {
     const result = await articleService.listArticles(pool, req.query, req.auth);
     res.status(200).json(result);

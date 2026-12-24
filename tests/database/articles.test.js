@@ -492,6 +492,13 @@ test("editor archives a published article (published -> archived)", { skip: !poo
   assert.equal(res.status, 200);
   assert.equal(res.body.article.status, "archived");
   assert.ok(res.body.article.archivedAt);
+  assert.equal(res.body.article.publishedAt, null);
+
+  const events = await pool.query(
+    "SELECT event_type FROM article_workflow_events WHERE article_id = $1 AND event_type = 'archived'",
+    [article.id]
+  );
+  assert.equal(events.rowCount, 1);
 });
 
 // ---------------------------------------------------------------------------
@@ -549,6 +556,83 @@ test("contributor sees their own unpublished articles in the list", { skip: !poo
   const slugs = list.body.articles.map((a) => a.slug);
   assert.equal(slugs.includes("own-1"), true);
   assert.equal(slugs.includes("own-2"), false);
+});
+
+test("public visitor sees only published articles", { skip: !pool }, async () => {
+  await resetRows();
+  const authorId = await createUser("pub-list@example.test", "contributor");
+  const editorId = await createUser("pub-list-edit@example.test", "editor");
+
+  const published = await articleService.createArticle(pool, {
+    auth: { user: { id: authorId, roles: ["contributor"] } },
+    input: articleInput({ slug: "pub-list-published" }),
+  });
+  await articleService.submitArticle(pool, {
+    articleId: published.id,
+    auth: { user: { id: authorId }, roles: ["contributor"] },
+  });
+  await articleService.approveArticle(pool, {
+    articleId: published.id,
+    auth: { user: { id: editorId }, roles: ["editor"] },
+  });
+  await articleService.publishArticle(pool, {
+    articleId: published.id,
+    auth: { user: { id: editorId }, roles: ["editor"] },
+  });
+
+  await articleService.createArticle(pool, {
+    auth: { user: { id: authorId, roles: ["contributor"] } },
+    input: articleInput({ slug: "pub-list-draft" }),
+  });
+
+  // No session: public browsing, only published articles visible.
+  const publicList = await request("GET", "/api/v1/articles");
+  assert.equal(publicList.status, 200);
+  const publicSlugs = publicList.body.articles.map((a) => a.slug);
+  assert.equal(publicSlugs.includes("pub-list-published"), true);
+  assert.equal(publicSlugs.includes("pub-list-draft"), false);
+});
+
+test("invalid session does not grant private article visibility", { skip: !pool }, async () => {
+  await resetRows();
+  const authorId = await createUser("invalid-session@example.test", "contributor");
+
+  await articleService.createArticle(pool, {
+    auth: { user: { id: authorId, roles: ["contributor"] } },
+    input: articleInput({ slug: "invalid-session-draft" }),
+  });
+
+  // Invalid session cookie: should fall back to public browsing.
+  const list = await request("GET", "/api/v1/articles", { sessionId: "invalid-session-id" });
+  assert.equal(list.status, 200);
+  const slugs = list.body.articles.map((a) => a.slug);
+  assert.equal(slugs.includes("invalid-session-draft"), false);
+});
+
+test("editor and administrator see all articles regardless of publication state", { skip: !pool }, async () => {
+  await resetRows();
+  const authorId = await createUser("editor-list@example.test", "contributor");
+  const editorId = await createUser("editor-list-edit@example.test", "editor");
+  const adminId = await createUser("editor-list-admin@example.test", "administrator");
+
+  const draft = await articleService.createArticle(pool, {
+    auth: { user: { id: authorId, roles: ["contributor"] } },
+    input: articleInput({ slug: "editor-list-draft" }),
+  });
+
+  // Editor session sees unpublished drafts.
+  const { sessionId: editorSession } = await createSession(editorId);
+  const editorList = await request("GET", "/api/v1/articles", { sessionId: editorSession });
+  assert.equal(editorList.status, 200);
+  const editorSlugs = editorList.body.articles.map((a) => a.slug);
+  assert.equal(editorSlugs.includes("editor-list-draft"), true);
+
+  // Administrator session sees unpublished drafts.
+  const { sessionId: adminSession } = await createSession(adminId);
+  const adminList = await request("GET", "/api/v1/articles", { sessionId: adminSession });
+  assert.equal(adminList.status, 200);
+  const adminSlugs = adminList.body.articles.map((a) => a.slug);
+  assert.equal(adminSlugs.includes("editor-list-draft"), true);
 });
 
 // ---------------------------------------------------------------------------

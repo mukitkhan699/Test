@@ -129,7 +129,7 @@ async function updateArticleStatus(db, id, status) {
   if (status === "published") {
     timestampClause = ", published_at = now()";
   } else if (status === "archived") {
-    timestampClause = ", archived_at = now()";
+    timestampClause = ", archived_at = now(), published_at = NULL";
   }
   const result = await db.query(
     `UPDATE articles
