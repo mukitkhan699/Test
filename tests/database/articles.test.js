@@ -569,15 +569,15 @@ test("public visitor sees only published articles", { skip: !pool }, async () =>
   });
   await articleService.submitArticle(pool, {
     articleId: published.id,
-    auth: { user: { id: authorId }, roles: ["contributor"] },
+    auth: { user: { id: authorId, roles: ["contributor"] } },
   });
   await articleService.approveArticle(pool, {
     articleId: published.id,
-    auth: { user: { id: editorId }, roles: ["editor"] },
+    auth: { user: { id: editorId, roles: ["editor"] } },
   });
   await articleService.publishArticle(pool, {
     articleId: published.id,
-    auth: { user: { id: editorId }, roles: ["editor"] },
+    auth: { user: { id: editorId, roles: ["editor"] } },
   });
 
   await articleService.createArticle(pool, {
