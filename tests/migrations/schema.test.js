@@ -13,10 +13,11 @@ test("migration files are ordered and have SQL rollbacks", () => {
   const files = fs.readdirSync(migrationDir)
     .filter((file) => /^\d{3}_.+\.sql$/.test(file) && !file.endsWith(".down.sql"))
     .sort();
-  assert.equal(files.length, 3);
+  assert.equal(files.length, 4);
   assert.equal(fs.existsSync(path.join(migrationDir, "001_initial_schema.down.sql")), true);
   assert.equal(fs.existsSync(path.join(migrationDir, "002_authentication_constraints.down.sql")), true);
   assert.equal(fs.existsSync(path.join(migrationDir, "003_session_hardening.down.sql")), true);
+  assert.equal(fs.existsSync(path.join(migrationDir, "004_authorization_indexes.down.sql")), true);
 });
 
 test("initial migration creates the normalized schema", { skip: !testDatabaseUrl }, async () => {
@@ -77,9 +78,9 @@ test("schema enforces article revisions and workflow relationships", { skip: !te
 test("latest rollback removes only its migration and migration record", { skip: !testDatabaseUrl }, async () => {
   await migrateDown(pool);
   const record = await pool.query(
-    "SELECT 1 FROM schema_migrations WHERE version = '002'"
+    "SELECT 1 FROM schema_migrations WHERE version = '004'"
   );
-  assert.equal(record.rowCount, 1);
+  assert.equal(record.rowCount, 0);
   const initial = await pool.query(
     "SELECT 1 FROM schema_migrations WHERE version = '001'"
   );

@@ -51,7 +51,7 @@ async function findActiveSession(pool, sessionTokenHash) {
 async function refreshSessionActivity(pool, sessionId, idleExpiresAt) {
   await pool.query(
     `UPDATE sessions
-     SET idle_expires_at = $2,
+     SET idle_expires_at = LEAST($2, expires_at),
          last_used_at = now()
      WHERE id = $1
        AND revoked_at IS NULL`,
