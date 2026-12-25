@@ -19,6 +19,7 @@ async function resetRows() {
   await pool.query("DELETE FROM audit_logs");
   await pool.query("DELETE FROM email_verification_tokens");
   await pool.query("DELETE FROM password_reset_tokens");
+  await pool.query("DELETE FROM rate_limits");
   await pool.query("DELETE FROM article_workflow_events");
   await pool.query("DELETE FROM article_revisions");
   await pool.query("DELETE FROM articles");
