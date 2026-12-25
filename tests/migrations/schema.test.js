@@ -80,13 +80,13 @@ test("schema enforces article revisions and workflow relationships", { skip: !te
 test("latest rollback removes only its migration and migration record", { skip: !testDatabaseUrl }, async () => {
   await migrateDown(pool);
   const rolledBack = await pool.query(
+    "SELECT 1 FROM schema_migrations WHERE version = '006'"
+  );
+  assert.equal(rolledBack.rowCount, 0, "latest migration 006 should be removed");
+  const previous = await pool.query(
     "SELECT 1 FROM schema_migrations WHERE version = '005'"
   );
-  assert.equal(rolledBack.rowCount, 0, "latest migration 005 should be removed");
-  const previous = await pool.query(
-    "SELECT 1 FROM schema_migrations WHERE version = '004'"
-  );
-  assert.equal(previous.rowCount, 1, "previous migration 004 should remain");
+  assert.equal(previous.rowCount, 1, "previous migration 005 should remain");
   const initial = await pool.query(
     "SELECT 1 FROM schema_migrations WHERE version = '001'"
   );
