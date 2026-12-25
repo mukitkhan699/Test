@@ -288,10 +288,13 @@ test("password reset confirm rejects expired token", { skip: !pool }, async () =
     userId: userId,
     table: "password_reset_tokens",
   });
+  // Set expires_at to a past date but still > created_at to satisfy CHECK constraint
   await pool.query(
-    "UPDATE password_reset_tokens SET expires_at = created_at - interval '1 hour' WHERE id = $1",
+    "UPDATE password_reset_tokens SET expires_at = created_at + interval '1 second' WHERE id = $1",
     [created.tokenId]
   );
+  // Wait briefly so that now() > expires_at
+  await new Promise((resolve) => setTimeout(resolve, 1500));
 
   const res = await request("POST", "/api/v1/auth/password-reset/confirm", {
     body: { token: created.plainToken, password: "New-Password123!" },
