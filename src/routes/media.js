@@ -1,7 +1,7 @@
 const express = require("express");
 const pool = require("../database/pool");
 const mediaService = require("../services/media-service");
-const { requireSession } = require("../middleware/authentication");
+const { requireSession, optionalSession } = require("../middleware/authentication");
 const { requirePermission } = require("../middleware/require-permission");
 const { requireExpectedOrigin } = require("../middleware/origin");
 const { normalizeEmail } = require("../utils/validation");
@@ -78,9 +78,12 @@ router.post("/", requireSession, async (req, res, next) => {
 });
 
 // GET /api/v1/media/:id — get media metadata (owner or admin)
-router.get("/:id", async (req, res, next) => {
-  try {
-    const media = await mediaService.getMedia(pool, req.params.id);
+router.get(
+  "/:id",
+  optionalSession,
+  async (req, res, next) => {
+    try {
+      const media = await mediaService.getMedia(pool, req.params.id);
     if (!media) {
       return res.status(404).json({ error: "Media not found" });
     }
