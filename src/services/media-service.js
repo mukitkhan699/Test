@@ -280,13 +280,14 @@ async function listMedia(pool, {
   const params = [];
   let paramIndex = 1;
 
-  const roles = viewer && viewer.roles ? viewer.roles : [];
+  const roles = viewer && viewer.user && viewer.user.roles ? viewer.user.roles : [];
   const isAdmin = roles.includes("administrator");
+  const viewerUserId = viewer && viewer.user && viewer.user.id ? String(viewer.user.id) : null;
 
   if (!isAdmin) {
-    if (viewer && viewer.userId) {
+    if (viewerUserId) {
       conditions.push(`(visibility = 'public' OR owner_id = $${paramIndex})`);
-      params.push(viewer.userId);
+      params.push(viewerUserId);
       paramIndex++;
     } else {
       conditions.push(`visibility = 'public'`);

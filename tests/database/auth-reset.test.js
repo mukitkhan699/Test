@@ -499,6 +499,40 @@ test("concurrent password reset confirm serializes via row lock", { skip: !pool 
 });
 
 // ---------------------------------------------------------------------------
+// HTTP: session invalidation after password change
+// ---------------------------------------------------------------------------
+
+test("password reset confirm revokes all user sessions", { skip: !pool }, async () => {
+  await resetRows();
+  const userId = await createUser("session-revoke@example.test", "contributor");
+
+  // Create an active session for the user
+  const session = await sessionService.createSession(pool, {
+    userId,
+    ipAddress: "127.0.0.1",
+    userAgent: "integration-test",
+  });
+
+  const created = await tokenService.createToken(pool, {
+    userId: userId,
+    table: "password_reset_tokens",
+  });
+
+  const res = await request("POST", "/api/v1/auth/password-reset/confirm", {
+    body: { token: created.plainToken, password: "New-Password123!" },
+  });
+  assert.equal(res.status, 200);
+
+  // Session should be revoked
+  const sessions = await pool.query(
+    "SELECT revoked_at FROM sessions WHERE user_id = $1",
+    [userId]
+  );
+  assert.equal(sessions.rowCount, 1);
+  assert.equal(sessions.rows[0].revoked_at !== null, true);
+});
+
+// ---------------------------------------------------------------------------
 // HTTP: Origin validation on state-changing confirm endpoints
 // ---------------------------------------------------------------------------
 

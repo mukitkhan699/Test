@@ -13,7 +13,7 @@ router.use(requireExpectedOrigin);
 // GET /api/v1/media — list media (public for public, authenticated for private)
 router.get("/", async (req, res, next) => {
   try {
-    const viewer = req.auth || { roles: [], userId: null };
+    const viewer = req.auth || { user: { roles: [], id: null } };
     const result = await mediaService.listMedia(pool, {
       limit: req.query.limit,
       offset: req.query.offset,
@@ -85,9 +85,9 @@ router.get("/:id", async (req, res, next) => {
       return res.status(404).json({ error: "Media not found" });
     }
 
-    const viewer = req.auth || { roles: [], userId: null };
-    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
-    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+    const viewer = req.auth || { user: { roles: [], id: null } };
+    const isAdmin = viewer.user.roles && viewer.user.roles.includes("administrator");
+    const isOwner = viewer.user.id && media.owner_id === viewer.user.id;
 
     if (media.visibility !== "public" && !isAdmin && !isOwner) {
       return res.status(404).json({ error: "Media not found" });
@@ -108,8 +108,8 @@ router.patch("/:id", requireSession, async (req, res, next) => {
       return res.status(404).json({ error: "Media not found" });
     }
 
-    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
-    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+    const isAdmin = viewer.user.roles && viewer.user.roles.includes("administrator");
+    const isOwner = viewer.user.id && media.owner_id === viewer.user.id;
 
     if (!isAdmin && !isOwner) {
       return res.status(403).json({ error: "Cannot modify this media" });
@@ -143,8 +143,8 @@ router.delete("/:id", requireSession, async (req, res, next) => {
       return res.status(404).json({ error: "Media not found" });
     }
 
-    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
-    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+    const isAdmin = viewer.user.roles && viewer.user.roles.includes("administrator");
+    const isOwner = viewer.user.id && media.owner_id === viewer.user.id;
 
     if (!isAdmin && !isOwner) {
       return res.status(403).json({ error: "Cannot delete this media" });
@@ -166,9 +166,9 @@ router.get("/:id/pdf", async (req, res, next) => {
       return res.status(404).json({ error: "Media not found" });
     }
 
-    const viewer = req.auth || { roles: [], userId: null };
-    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
-    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+    const viewer = req.auth || { user: { roles: [], id: null } };
+    const isAdmin = viewer.user.roles && viewer.user.roles.includes("administrator");
+    const isOwner = viewer.user.id && media.owner_id === viewer.user.id;
 
     if (media.visibility !== "public" && !isAdmin && !isOwner) {
       return res.status(404).json({ error: "Media not found" });
@@ -210,8 +210,8 @@ router.post("/:id/pdf", requireSession, async (req, res, next) => {
       return res.status(404).json({ error: "Media not found" });
     }
 
-    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
-    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+    const isAdmin = viewer.user.roles && viewer.user.roles.includes("administrator");
+    const isOwner = viewer.user.id && media.owner_id === viewer.user.id;
 
     if (!isAdmin && !isOwner) {
       return res.status(403).json({ error: "Cannot modify this media" });
@@ -255,8 +255,8 @@ router.put("/:id/upload", requireSession, express.raw({ type: "*/*", limit: "50m
       return res.status(404).json({ error: "Media not found" });
     }
 
-    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
-    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+    const isAdmin = viewer.user.roles && viewer.user.roles.includes("administrator");
+    const isOwner = viewer.user.id && media.owner_id === viewer.user.id;
 
     if (!isAdmin && !isOwner) {
       return res.status(403).json({ error: "Cannot modify this media" });
@@ -288,8 +288,8 @@ router.get("/:id/download", requireSession, async (req, res, next) => {
       return res.status(404).json({ error: "Media not found" });
     }
 
-    const isAdmin = viewer.roles && viewer.roles.includes("administrator");
-    const isOwner = viewer.userId && media.owner_id === viewer.userId;
+    const isAdmin = viewer.user.roles && viewer.user.roles.includes("administrator");
+    const isOwner = viewer.user.id && media.owner_id === viewer.user.id;
 
     if (!isAdmin && !isOwner) {
       return res.status(403).json({ error: "Cannot download this media" });

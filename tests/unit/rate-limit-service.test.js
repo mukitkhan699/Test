@@ -111,3 +111,146 @@ test("RateLimiter destroy stops cleanup timer", () => {
   limiter.destroy();
   assert.equal(limiter._cleanupTimer, null);
 });
+
+// ---------------------------------------------------------------------------
+// Rate limiting: counter accuracy and boundary conditions
+// ---------------------------------------------------------------------------
+
+test("local limiter counter increments accurately", () => {
+  const limiter = createLocalLimiter({ windowMs: 60000, max: 3, message: "Too many" });
+  const req = { ip: "127.0.0.1", path: "/test" };
+
+  // Three requests should all be allowed
+  for (let i = 0; i < 3; i++) {
+    let nextCalled = false;
+    const res = { set: () => {}, status: () => res, json: () => res };
+    limiter(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, true, `Request ${i + 1} should be allowed`);
+  }
+
+  // Fourth request should be rejected
+  let nextCalled = false;
+  const res = {
+    set: () => {},
+    status: (code) => { res.statusCode = code; return res; },
+    json: (body) => { res.body = body; return res; },
+  };
+  limiter(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 429);
+});
+
+test("local limiter boundary: exactly at max is allowed, max+1 is rejected", () => {
+  const limiter = createLocalLimiter({ windowMs: 60000, max: 2, message: "Too many" });
+  const req = { ip: "127.0.0.1", path: "/test" };
+
+  // First two requests allowed
+  for (let i = 0; i < 2; i++) {
+    let nextCalled = false;
+    limiter(req, { set: () => {}, status: () => ({}), json: () => ({}) }, () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+  }
+
+  // Third rejected
+  let nextCalled = false;
+  const res = {
+    set: () => {},
+    status: (code) => { res.statusCode = code; return res; },
+    json: (body) => { res.body = body; return res; },
+  };
+  limiter(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 429);
+});
+
+test("local limiter concurrent requests sharing a key are serialized", () => {
+  const limiter = createLocalLimiter({ windowMs: 60000, max: 10, message: "Too many" });
+  const req = { ip: "127.0.0.1", path: "/test" };
+
+  // Simulate concurrent requests by calling middleware multiple times without
+  // advancing time — each call should increment the counter
+  let allowed = 0;
+  for (let i = 0; i < 10; i++) {
+    let nextCalled = false;
+    limiter(req, { set: () => {}, status: () => ({}), json: () => ({}) }, () => { nextCalled = true; });
+    if (nextCalled) allowed++;
+  }
+  assert.equal(allowed, 10);
+
+  // 11th should be rejected
+  let nextCalled = false;
+  const res = {
+    set: () => {},
+    status: (code) => { res.statusCode = code; return res; },
+    json: (body) => { res.body = body; return res; },
+  };
+  limiter(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 429);
+});
+
+test("local limiter window expiration allows new requests after window", () => {
+  const limiter = createLocalLimiter({ windowMs: 50, max: 1, message: "Too many" });
+  const req = { ip: "127.0.0.1", path: "/test" };
+
+  // First request allowed
+  let nextCalled = false;
+  limiter(req, { set: () => {}, status: () => ({}), json: () => ({}) }, () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+
+  // Second request immediately rejected (same window)
+  let nextCalled2 = false;
+  const res2 = {
+    set: () => {},
+    status: (code) => { res2.statusCode = code; return res2; },
+    json: (body) => { res2.body = body; return res2; },
+  };
+  limiter(req, res2, () => { nextCalled2 = true; });
+  assert.equal(nextCalled2, false);
+  assert.equal(res2.statusCode, 429);
+
+  // Wait for window to expire
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      let nextCalled3 = false;
+      const res3 = {
+        set: () => {},
+        status: () => ({}),
+        json: () => ({}),
+      };
+      limiter(req, res3, () => { nextCalled3 = true; });
+      assert.equal(nextCalled3, true);
+      resolve();
+    }, 100);
+  });
+});
+
+test("RateLimiter falls back to local limiter when database throws", async () => {
+  const failingPool = {
+    query: async () => { throw new Error("DB connection failed"); },
+  };
+  const limiter = new RateLimiter({ windowMs: 60000, max: 2, message: "Too many", pool: failingPool });
+
+  const req = { ip: "127.0.0.1", path: "/test" };
+
+  // First two requests should go through local fallback
+  for (let i = 0; i < 2; i++) {
+    let nextCalled = false;
+    const res = { set: () => {}, status: () => res, json: () => res };
+    await limiter.middleware(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+  }
+
+  // Third should be rejected via local fallback
+  let nextCalled = false;
+  const res = {
+    set: () => {},
+    status: (code) => { res.statusCode = code; return res; },
+    json: (body) => { res.body = body; return res; },
+  };
+  await limiter.middleware(req, res, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(res.statusCode, 429);
+
+  limiter.destroy();
+});
