@@ -71,10 +71,9 @@ async function subscribe(pool, { email }) {
       await client.query(
         `UPDATE newsletter_subscribers
          SET verification_token_hash = $1,
-             expires_at = $2,
              updated_at = now()
          WHERE id = $3`,
-        [tokenHash, expiresAt, subscriber.id]
+        [tokenHash, subscriber.id]
       );
 
       return {
