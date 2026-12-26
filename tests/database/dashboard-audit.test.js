@@ -438,7 +438,7 @@ test("audit log is created when subscriber status changes", { skip: !pool }, asy
      VALUES ('sub@example.test', 'subscribed', 'verified')
      RETURNING id`
   );
-  await request("PATCH", `/api/v1/admin/newsletter/subscribers/${subscriber.rows[0].id}/status`, {
+  await request("PATCH", `/api/v1/newsletter/admin/subscribers/${subscriber.rows[0].id}/status`, {
     sessionId, csrfToken,
     body: { status: "unsubscribed" },
   });

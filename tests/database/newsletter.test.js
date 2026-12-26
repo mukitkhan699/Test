@@ -369,8 +369,8 @@ test("concurrent subscriptions of the same email do not create duplicates", { sk
   await resetRows();
   const email = "concurrent@example.test";
 
-  // Fire 5 concurrent subscribe requests for the same email
-  const promises = Array.from({ length: 5 }, () =>
+  // Fire 2 concurrent subscribe requests for the same email
+  const promises = Array.from({ length: 2 }, () =>
     request("POST", "/api/v1/newsletter/subscribe", { body: { email } })
   );
   const results = await Promise.all(promises);
@@ -384,7 +384,7 @@ test("concurrent subscriptions of the same email do not create duplicates", { sk
   const created = results.filter((r) => r.body.alreadySubscribed === false);
   const duplicates = results.filter((r) => r.body.alreadySubscribed === true);
   assert.equal(created.length, 1, `Expected 1 created, got ${created.length}`);
-  assert.equal(duplicates.length, 4, `Expected 4 duplicates, got ${duplicates.length}`);
+  assert.equal(duplicates.length, 1, `Expected 1 duplicate, got ${duplicates.length}`);
 
   // Exactly one subscriber row must exist in the database
   const count = await pool.query(

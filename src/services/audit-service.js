@@ -166,7 +166,7 @@ async function cleanupExpiredAuditLogs(pool, retentionDays = DEFAULT_RETENTION_D
     return { deletedCount: result.rowCount, cutoff };
 }
 
-async function getRetentionPolicy() {
+function getRetentionPolicy() {
   return {
     retentionDays: DEFAULT_RETENTION_DAYS,
     description: "Audit logs are retained for 90 days by default. Older logs are cleaned up periodically.",

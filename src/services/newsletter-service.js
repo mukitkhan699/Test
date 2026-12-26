@@ -88,17 +88,16 @@ async function subscribe(pool, { email }) {
     // New subscriber
     const plainToken = randomToken(32);
     const tokenHash = hashToken(plainToken);
-    const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
 
     let result = await client.query(
       `INSERT INTO newsletter_subscribers
         (email, subscription_status, verification_status,
-         verification_token_hash, expires_at)
-       VALUES ($1, 'pending', 'unverified', $2, $3)
+         verification_token_hash)
+       VALUES ($1, 'pending', 'unverified', $2)
        ON CONFLICT (email) DO NOTHING
        RETURNING id, email, subscription_status, verification_status,
                  subscribed_at, verified_at, unsubscribed_at, updated_at`,
-      [normalizedEmail, tokenHash, expiresAt]
+      [normalizedEmail, tokenHash]
     );
 
     if (result.rowCount === 0) {
