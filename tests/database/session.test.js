@@ -19,6 +19,7 @@ async function createUser() {
 
 test("session creation persists only hashed identifiers", { skip: !testDatabaseUrl }, async () => {
   await pool.query("DELETE FROM sessions");
+  await pool.query("DELETE FROM media");
   await pool.query("DELETE FROM user_roles");
   await pool.query("DELETE FROM users");
   const userId = await createUser();
@@ -39,6 +40,7 @@ test("session creation persists only hashed identifiers", { skip: !testDatabaseU
 
 test("session lookup and activity refresh work", { skip: !testDatabaseUrl }, async () => {
   await pool.query("DELETE FROM sessions");
+  await pool.query("DELETE FROM media");
   await pool.query("DELETE FROM user_roles");
   await pool.query("DELETE FROM users");
   const userId = await createUser();
@@ -50,6 +52,7 @@ test("session lookup and activity refresh work", { skip: !testDatabaseUrl }, asy
 
 test("absolute and inactivity expiry reject sessions", { skip: !testDatabaseUrl }, async () => {
   await pool.query("DELETE FROM sessions");
+  await pool.query("DELETE FROM media");
   await pool.query("DELETE FROM user_roles");
   await pool.query("DELETE FROM users");
   const userId = await createUser();
@@ -76,6 +79,7 @@ test("absolute and inactivity expiry reject sessions", { skip: !testDatabaseUrl 
 
 test("rotation invalidates old session and lookup rejects it", { skip: !testDatabaseUrl }, async () => {
   await pool.query("DELETE FROM sessions");
+  await pool.query("DELETE FROM media");
   await pool.query("DELETE FROM user_roles");
   await pool.query("DELETE FROM users");
   const userId = await createUser();
@@ -90,6 +94,7 @@ test("rotation invalidates old session and lookup rejects it", { skip: !testData
 
 test("logout invalidation prevents reuse", { skip: !testDatabaseUrl }, async () => {
   await pool.query("DELETE FROM sessions");
+  await pool.query("DELETE FROM media");
   await pool.query("DELETE FROM user_roles");
   await pool.query("DELETE FROM users");
   const userId = await createUser();
@@ -100,6 +105,7 @@ test("logout invalidation prevents reuse", { skip: !testDatabaseUrl }, async () 
 
 test("disabled account session is rejected", { skip: !testDatabaseUrl }, async () => {
   await pool.query("DELETE FROM sessions");
+  await pool.query("DELETE FROM media");
   await pool.query("DELETE FROM user_roles");
   await pool.query("DELETE FROM users");
   const userId = await createUser();
@@ -110,6 +116,7 @@ test("disabled account session is rejected", { skip: !testDatabaseUrl }, async (
 
 test("cleanup removes expired and revoked sessions", { skip: !testDatabaseUrl }, async () => {
   await pool.query("DELETE FROM sessions");
+  await pool.query("DELETE FROM media");
   await pool.query("DELETE FROM user_roles");
   await pool.query("DELETE FROM users");
   const userId = await createUser();

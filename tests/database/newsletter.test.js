@@ -16,6 +16,8 @@ let server;
 let baseUrl;
 
 async function resetRows() {
+  await pool.query("DELETE FROM pdf_documents");
+  await pool.query("DELETE FROM media");
   await pool.query("DELETE FROM newsletter_subscribers");
   await pool.query("DELETE FROM audit_logs");
   await pool.query("DELETE FROM sessions");
@@ -373,12 +375,18 @@ test("concurrent subscriptions of the same email do not create duplicates", { sk
   );
   const results = await Promise.all(promises);
 
-  // All should return 200
+  // Every request must return 200 (no unexpected 500s)
   for (const res of results) {
-    assert.equal(res.status, 200);
+    assert.equal(res.status, 200, `Expected 200, got ${res.status}: ${JSON.stringify(res.body)}`);
   }
 
-  // Exactly one subscriber row should exist
+  // Exactly one request created the subscriber; the rest report alreadySubscribed
+  const created = results.filter((r) => r.body.alreadySubscribed === false);
+  const duplicates = results.filter((r) => r.body.alreadySubscribed === true);
+  assert.equal(created.length, 1, `Expected 1 created, got ${created.length}`);
+  assert.equal(duplicates.length, 9, `Expected 9 duplicates, got ${duplicates.length}`);
+
+  // Exactly one subscriber row must exist in the database
   const count = await pool.query(
     "SELECT COUNT(*)::int AS total FROM newsletter_subscribers WHERE email = $1",
     [email]

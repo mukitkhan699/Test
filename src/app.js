@@ -30,13 +30,13 @@ function createApp() {
   });
 
   app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/admin/provision", adminProvisionRouter);
   app.use("/api/v1/admin", adminRouter);
   app.use("/api/v1/articles", articlesRouter);
   app.use("/api/v1/newsletter", newsletterRouter);
   app.use("/api/v1/media", mediaRouter);
   app.use("/api/v1/admin/dashboard", dashboardRouter);
   app.use("/api/v1/admin/audit", auditRouter);
-  app.use("/api/v1/admin/provision", adminProvisionRouter);
 
   app.use(express.static(path.join(__dirname, ".."), {
     dotfiles: "deny",

@@ -114,8 +114,8 @@ test("GET /api/v1/admin/dashboard/summary returns aggregated stats for administr
      VALUES ('u@example.test', 'user1', 'active')`
   );
   await pool.query(
-    `INSERT INTO articles (title, slug, summary, body, author_id, status)
-     VALUES ('Art', 'art', 's', 'b', $1, 'published')`,
+    `INSERT INTO articles (title, slug, summary, body, author_id, status, published_at)
+     VALUES ('Art', 'art', 's', 'b', $1, 'published', now())`,
     [adminId]
   );
   await pool.query(
@@ -129,7 +129,7 @@ test("GET /api/v1/admin/dashboard/summary returns aggregated stats for administr
   );
   await pool.query(
     `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
-     VALUES ($1, 'test.action', 'test', '1', '{}', null, null)`,
+     VALUES ($1, 'test.action', 'test', $1, '{}', null, null)`,
     [adminId]
   );
 
@@ -169,8 +169,8 @@ test("GET /api/v1/admin/dashboard/articles returns article statistics", { skip: 
   const adminId = await createUser("admin@example.test", "administrator");
   const { sessionId, csrfToken } = await createSession(adminId);
   await pool.query(
-    `INSERT INTO articles (title, slug, summary, body, author_id, status)
-     VALUES ('Art', 'art', 's', 'b', $1, 'published')`,
+    `INSERT INTO articles (title, slug, summary, body, author_id, status, published_at)
+     VALUES ('Art', 'art', 's', 'b', $1, 'published', now())`,
     [adminId]
   );
   const res = await request("GET", "/api/v1/admin/dashboard/articles", {
@@ -187,7 +187,7 @@ test("GET /api/v1/admin/dashboard/workflow returns workflow statistics", { skip:
   const { sessionId, csrfToken } = await createSession(adminId);
   await pool.query(
     `INSERT INTO article_workflow_events (article_id, acting_user_id, event_type, metadata, comment)
-     VALUES ($1, $2, 'article.submitted', '{}', null)`,
+     VALUES ($1, $2, 'submitted', '{}', null)`,
     [adminId, adminId]
   );
   const res = await request("GET", "/api/v1/admin/dashboard/workflow", {
@@ -195,7 +195,7 @@ test("GET /api/v1/admin/dashboard/workflow returns workflow statistics", { skip:
   });
   assert.equal(res.status, 200);
   assert.equal(res.body.total, 1);
-  assert.equal(res.body.byEvent["article.submitted"], 1);
+  assert.equal(res.body.byEvent["submitted"], 1);
 });
 
 test("GET /api/v1/admin/dashboard/newsletter returns newsletter statistics", { skip: !pool }, async () => {
@@ -237,7 +237,7 @@ test("GET /api/v1/admin/dashboard/audit returns audit statistics", { skip: !pool
   const { sessionId, csrfToken } = await createSession(adminId);
   await pool.query(
     `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
-     VALUES ($1, 'test.action', 'test', '1', '{}', null, null)`,
+     VALUES ($1, 'test.action', 'test', $1, '{}', null, null)`,
     [adminId]
   );
   const res = await request("GET", "/api/v1/admin/dashboard/audit", {
@@ -292,8 +292,8 @@ test("GET /api/v1/admin/audit/export returns audit logs with pagination", { skip
   for (let i = 0; i < 5; i++) {
     await pool.query(
       `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
-       VALUES ($1, 'test.action', 'test', $2, '{}', null, null)`,
-      [adminId, i]
+       VALUES ($1, 'test.action', 'test', $1, '{}', null, null)`,
+      [adminId]
     );
   }
   const res = await request("GET", "/api/v1/admin/audit/export?limit=2&offset=1", {
@@ -312,12 +312,12 @@ test("GET /api/v1/admin/audit/export supports action filter", { skip: !pool }, a
   const { sessionId, csrfToken } = await createSession(adminId);
   await pool.query(
     `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
-     VALUES ($1, 'article.published', 'article', '1', '{}', null, null)`,
+     VALUES ($1, 'article.published', 'article', $1, '{}', null, null)`,
     [adminId]
   );
   await pool.query(
     `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
-     VALUES ($1, 'media.deleted', 'media', '1', '{}', null, null)`,
+     VALUES ($1, 'media.deleted', 'media', $1, '{}', null, null)`,
     [adminId]
   );
   const res = await request("GET", "/api/v1/admin/audit/export?action=article.published", {
@@ -334,7 +334,7 @@ test("GET /api/v1/admin/audit/stats returns audit statistics", { skip: !pool }, 
   const { sessionId, csrfToken } = await createSession(adminId);
   await pool.query(
     `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
-     VALUES ($1, 'article.published', 'article', '1', '{}', null, null)`,
+     VALUES ($1, 'article.published', 'article', $1, '{}', null, null)`,
     [adminId]
   );
   const res = await request("GET", "/api/v1/admin/audit/stats", {
@@ -363,13 +363,13 @@ test("POST /api/v1/admin/audit/cleanup deletes expired audit logs", { skip: !poo
   // Insert an old audit log (91 days ago)
   await pool.query(
     `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent, created_at)
-     VALUES ($1, 'old.action', 'test', '1', '{}', null, null, NOW() - INTERVAL '91 days')`,
+     VALUES ($1, 'old.action', 'test', $1, '{}', null, null, NOW() - INTERVAL '91 days')`,
     [adminId]
   );
   // Insert a recent audit log
   await pool.query(
     `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent)
-     VALUES ($1, 'recent.action', 'test', '2', '{}', null, null)`,
+     VALUES ($1, 'recent.action', 'test', $1, '{}', null, null)`,
     [adminId]
   );
   const res = await request("POST", "/api/v1/admin/audit/cleanup", {
@@ -390,7 +390,7 @@ test("POST /api/v1/admin/audit/cleanup uses default 90-day retention", { skip: !
   const { sessionId, csrfToken } = await createSession(adminId);
   await pool.query(
     `INSERT INTO audit_logs (acting_user_id, action, entity_type, entity_id, metadata, ip_address, user_agent, created_at)
-     VALUES ($1, 'old.action', 'test', '1', '{}', null, null, NOW() - INTERVAL '89 days')`,
+     VALUES ($1, 'old.action', 'test', $1, '{}', null, null, NOW() - INTERVAL '89 days')`,
     [adminId]
   );
   const res = await request("POST", "/api/v1/admin/audit/cleanup", {

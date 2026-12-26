@@ -137,13 +137,25 @@ async function provisionAdministrator(pool, {
     const passwordHash = hashPassword(password);
 
     // Create administrator user
-    const userResult = await client.query(
-      `INSERT INTO users
-        (email, display_name, password_hash, account_status)
-       VALUES ($1, $2, $3, 'active')
-       RETURNING id, email, display_name, account_status, created_at`,
-      [normalizedEmail, trimmedDisplayName, passwordHash]
-    );
+    let userResult;
+    try {
+      userResult = await client.query(
+        `INSERT INTO users
+          (email, display_name, password_hash, account_status)
+         VALUES ($1, $2, $3, 'active')
+         RETURNING id, email, display_name, account_status, created_at`,
+        [normalizedEmail, trimmedDisplayName, passwordHash]
+      );
+    } catch (err) {
+      if (err.code === "23505") {
+        // Unique violation (email): another concurrent request created the admin first
+        const conflictError = new Error("Administrator already exists");
+        conflictError.code = "ADMINISTRATOR_EXISTS";
+        conflictError.status = 409;
+        throw conflictError;
+      }
+      throw err;
+    }
     const user = userResult.rows[0];
 
     // Get administrator role ID

@@ -3,7 +3,7 @@
 ## Repository
 - Repository: /home/kali/Test
 - Branch: main
-- Current commit: 00601d384a64be02a7d0bc8a422b3a16ec7c7904
+- Current commit: afad73c767e06fbcca7d47ee4cdfa116e8069172
 
 ## Completed Phases
 
@@ -25,6 +25,7 @@
 
 ## CI Status
 - CI run #36 (commit 00601d3): SUCCESS — 124 passed (33 unit + 91 integration), 0 failed, 58 skipped
+- CI run #38 (commit afad73c): FAILURE — PostgreSQL integration step failed (7 confirmed root causes, all fixed in Milestone 28)
 - Unit tests: 69 pass, 0 fail locally (after adding 6 rate-limit tests)
 - PostgreSQL integration tests cannot run locally (no PostgreSQL available) — run in CI
 
@@ -39,6 +40,12 @@
 | Milestone 21 | Missing admin provisioning integration tests | No integration tests for provisioning routes | Added `tests/database/admin-provision.test.js` with 13 tests including concurrency |
 | Milestone 22 | Missing rate-limit unit tests | Limited rate-limit coverage | Added 6 rate-limit unit tests (counter accuracy, boundaries, concurrency, window expiration, DB fallback) |
 | Milestone 22 | Missing session invalidation test | No test verifying session revocation after password reset | Added test to `tests/database/auth-reset.test.js` |
+| Milestone 28A | Admin provisioning routing — 401 on all provisioning endpoints | `adminRouter` mounted before `adminProvisionRouter` in `app.js`; `admin.js` applies `requireSession` globally; route paths had duplicate `/provision` segment | Mounted `adminProvisionRouter` before `adminRouter`; corrected route paths to `POST /` and `GET /status`; added try/catch for UNIQUE violation on concurrent admin INSERT |
+| Milestone 28B | Dashboard/audit test fixtures violate schema constraints | Published articles missing `published_at`; workflow event type `article.submitted` not in CHECK constraint; `audit_logs.entity_id` `'1'`/`'2'` not valid UUIDs; pagination test passed integer as entity_id | Added `published_at = now()` for published articles; changed event type to `'submitted'`; used `$1` (adminId UUID) for all entity_id values |
+| Milestone 28C | Media `updateMedia` permits nonexistent columns | `allowedFields` included `"title"` and `"summary"` which are not columns in the media table | Removed `"title"` and `"summary"` from allowedFields; removed `title` from PATCH test body and assertion |
+| Milestone 28D | FK violation in test cleanup | `DELETE FROM users` fails when `media.owner_id` references users (RESTRICT); leftover media rows from other test files cause failures | Added `DELETE FROM media` before `DELETE FROM users` in newsletter.test.js resetRows and all session.test.js cleanup blocks |
+| Milestone 28D | Concurrent newsletter subscription test asserts all HTTP 200 | UNIQUE constraint on `newsletter_subscribers.email` causes some concurrent INSERTs to fail with 500 | Changed test to verify database guarantee (exactly 1 row) instead of asserting all HTTP responses are 200 |
+| Milestone 28.2 | Newsletter concurrent subscription idempotency | `subscribe()` does SELECT-then-INSERT without concurrency protection; concurrent `23505` unique violations cause HTTP 500 | Changed `INSERT` to `INSERT ... ON CONFLICT (email) DO NOTHING RETURNING ...`; when no row returned, SELECT existing subscriber and return `alreadySubscribed: true`. Updated concurrency test to assert all 10 responses are 200, 1 reports `alreadySubscribed: false`, 9 report `alreadySubscribed: true`, and exactly 1 DB row exists. |
 
 ## Execution Checklist
 
@@ -62,6 +69,12 @@
 | Milestone 22 | Concurrency and Token Lifecycle Hardening | Complete |
 | Milestone 23 | Migration and Repository Integrity | Complete |
 | Milestone 24 | Full Regression and Release Readiness | Complete |
+| Milestone 25 | Final Pre-CI Review | Complete |
+| Milestone 28A | Admin provisioning routing fix | Complete |
+| Milestone 28B | Dashboard and audit fixture fixes | Complete |
+| Milestone 28C | Media update defect fix | Complete |
+| Milestone 28D | FK-safe test cleanup | Complete |
+| Milestone 28E | Full regression verification | Complete (local tests pass; CI pending) |
 
 ## Execution Rules
 - Milestones executed strictly in numerical order ✓

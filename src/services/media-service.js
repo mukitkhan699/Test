@@ -338,7 +338,7 @@ async function listMedia(pool, {
 
 async function updateMedia(pool, mediaId, updates, actorId) {
   const allowedFields = new Set([
-    "title", "summary", "visibility", "processing_status",
+    "visibility", "processing_status",
   ]);
 
   const setParts = [];

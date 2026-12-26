@@ -297,12 +297,11 @@ test("PATCH /api/v1/media/:id allows owner to update media", { skip: !pool }, as
   );
   const res = await request("PATCH", `/api/v1/media/${media.rows[0].id}`, {
     sessionId, csrfToken,
-    body: { visibility: "public", title: "Updated Title" },
+    body: { visibility: "public" },
   });
   assert.equal(res.status, 200);
   assert.equal(res.body.status, "updated");
   assert.equal(res.body.media.visibility, "public");
-  assert.equal(res.body.media.title, "Updated Title");
   assert.equal(res.body.media.id, media.rows[0].id);
 });
 

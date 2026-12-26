@@ -90,15 +90,33 @@ async function subscribe(pool, { email }) {
     const tokenHash = hashToken(plainToken);
     const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
 
-    const result = await client.query(
+    let result = await client.query(
       `INSERT INTO newsletter_subscribers
         (email, subscription_status, verification_status,
          verification_token_hash, expires_at)
        VALUES ($1, 'pending', 'unverified', $2, $3)
+       ON CONFLICT (email) DO NOTHING
        RETURNING id, email, subscription_status, verification_status,
                  subscribed_at, verified_at, unsubscribed_at, updated_at`,
       [normalizedEmail, tokenHash, expiresAt]
     );
+
+    if (result.rowCount === 0) {
+      // Another concurrent request created this subscriber first.
+      // Return the existing record without overwriting its verification state.
+      const existing = await client.query(
+        `SELECT id, email, subscription_status, verification_status
+         FROM newsletter_subscribers
+         WHERE email = $1
+         LIMIT 1`,
+        [normalizedEmail]
+      );
+      return {
+        subscriber: existing.rows[0],
+        created: false,
+        alreadySubscribed: true,
+      };
+    }
 
     return {
       subscriber: result.rows[0],

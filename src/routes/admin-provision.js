@@ -8,7 +8,7 @@ const router = express.Router();
 router.use(requireExpectedOrigin);
 
 // POST /api/v1/admin/provision — initial administrator provisioning (one-time)
-router.post("/provision", async (req, res, next) => {
+router.post("/", async (req, res, next) => {
   try {
     if (!provisionService.isProvisioningEnabled()) {
       return res.status(403).json({ error: "Provisioning not available" });
@@ -46,7 +46,7 @@ router.post("/provision", async (req, res, next) => {
 });
 
 // GET /api/v1/admin/provision/status — check provisioning status
-router.get("/provision/status", async (req, res, next) => {
+router.get("/status", async (req, res, next) => {
   try {
     const enabled = provisionService.isProvisioningEnabled();
     const adminExists = await provisionService.isAdministratorExists(pool);
