@@ -77,10 +77,13 @@ router.post("/", requireSession, async (req, res, next) => {
   }
 });
 
-// GET /api/v1/media/:id — get media metadata
-router.get("/:id", async (req, res, next) => {
-  try {
-    const media = await mediaService.getMedia(pool, req.params.id);
+// GET /api/v1/media/:id — get media metadata (owner or admin)
+router.get(
+  "/:id",
+  requireSession,
+  async (req, res, next) => {
+    try {
+      const media = await mediaService.getMedia(pool, req.params.id);
     if (!media) {
       return res.status(404).json({ error: "Media not found" });
     }
@@ -239,7 +242,13 @@ router.post("/:id/pdf", requireSession, async (req, res, next) => {
 
     return res.status(201).json({
       status: "registered",
-      pdf,
+      pdf: {
+        id: pdf.id,
+        mediaId: pdf.media_id,
+        title: pdf.title,
+        pageCount: pdf.page_count,
+        documentStatus: pdf.document_status,
+      },
     });
   } catch (error) {
     next(error);

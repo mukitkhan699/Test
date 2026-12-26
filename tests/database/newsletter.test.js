@@ -168,8 +168,8 @@ test("POST /api/v1/newsletter/verify-email verifies a valid token", { skip: !poo
   const plainToken = randomToken(32);
   const tokenHash = hashToken(plainToken);
   await pool.query(
-    `INSERT INTO newsletter_subscribers (email, subscription_status, verification_status, verification_token_hash, expires_at)
-     VALUES ($1, 'pending', 'unverified', $2, NOW() + INTERVAL '1 hour')`,
+    `INSERT INTO newsletter_subscribers (email, subscription_status, verification_status, verification_token_hash)
+     VALUES ($1, 'pending', 'unverified', $2)`,
     ["subscriber@example.test", tokenHash]
   );
   const res = await request("POST", "/api/v1/newsletter/verify-email", {
@@ -201,26 +201,26 @@ test("POST /api/v1/newsletter/verify-email requires token", { skip: !pool }, asy
 });
 
 // ---------------------------------------------------------------------------
-// GET /api/v1/admin/newsletter/subscribers (admin)
+// GET /api/v1/newsletter/admin/subscribers (admin)
 // ---------------------------------------------------------------------------
 
-test("GET /api/v1/admin/newsletter/subscribers requires authentication", { skip: !pool }, async () => {
+test("GET /api/v1/newsletter/admin/subscribers requires authentication", { skip: !pool }, async () => {
   await resetRows();
-  const res = await request("GET", "/api/v1/admin/newsletter/subscribers");
+  const res = await request("GET", "/api/v1/newsletter/admin/subscribers");
   assert.equal(res.status, 401);
 });
 
-test("GET /api/v1/admin/newsletter/subscribers requires newsletter.manage permission", { skip: !pool }, async () => {
+test("GET /api/v1/newsletter/admin/subscribers requires newsletter.manage permission", { skip: !pool }, async () => {
   await resetRows();
   const contributorId = await createUser("contributor@example.test", "contributor");
   const { sessionId, csrfToken } = await createSession(contributorId);
-  const res = await request("GET", "/api/v1/admin/newsletter/subscribers", {
+  const res = await request("GET", "/api/v1/newsletter/admin/subscribers", {
     sessionId, csrfToken,
   });
   assert.equal(res.status, 403);
 });
 
-test("GET /api/v1/admin/newsletter/subscribers lists subscribers for administrator", { skip: !pool }, async () => {
+test("GET /api/v1/newsletter/admin/subscribers lists subscribers for administrator", { skip: !pool }, async () => {
   await resetRows();
   const adminId = await createUser("admin@example.test", "administrator");
   const { sessionId, csrfToken } = await createSession(adminId);
@@ -229,14 +229,14 @@ test("GET /api/v1/admin/newsletter/subscribers lists subscribers for administrat
      VALUES ($1, 'subscribed', 'verified'), ($2, 'pending', 'unverified')`,
     ["a@example.test", "b@example.test"]
   );
-  const res = await request("GET", "/api/v1/admin/newsletter/subscribers", {
+  const res = await request("GET", "/api/v1/newsletter/admin/subscribers", {
     sessionId, csrfToken,
   });
   assert.equal(res.status, 200);
   assert.equal(res.body.subscribers.length, 2);
 });
 
-test("GET /api/v1/admin/newsletter/subscribers supports pagination and status filter", { skip: !pool }, async () => {
+test("GET /api/v1/newsletter/admin/subscribers supports pagination and status filter", { skip: !pool }, async () => {
   await resetRows();
   const adminId = await createUser("admin@example.test", "administrator");
   const { sessionId, csrfToken } = await createSession(adminId);
@@ -247,7 +247,7 @@ test("GET /api/v1/admin/newsletter/subscribers supports pagination and status fi
       [`user${i}@example.test`]
     );
   }
-  const res = await request("GET", "/api/v1/admin/newsletter/subscribers?limit=2&offset=1", {
+  const res = await request("GET", "/api/v1/newsletter/admin/subscribers?limit=2&offset=1", {
     sessionId, csrfToken,
   });
   assert.equal(res.status, 200);
@@ -258,29 +258,29 @@ test("GET /api/v1/admin/newsletter/subscribers supports pagination and status fi
 });
 
 // ---------------------------------------------------------------------------
-// PATCH /api/v1/admin/newsletter/subscribers/:id/status (admin)
+// PATCH /api/v1/newsletter/admin/subscribers/:id/status (admin)
 // ---------------------------------------------------------------------------
 
-test("PATCH /api/v1/admin/newsletter/subscribers/:id/status requires authentication", { skip: !pool }, async () => {
+test("PATCH /api/v1/newsletter/admin/subscribers/:id/status requires authentication", { skip: !pool }, async () => {
   await resetRows();
-  const res = await request("PATCH", "/api/v1/admin/newsletter/subscribers/00000000-0000-0000-0000-000000000000/status", {
+  const res = await request("PATCH", "/api/v1/newsletter/admin/subscribers/00000000-0000-0000-0000-000000000000/status", {
     body: { status: "unsubscribed" },
   });
   assert.equal(res.status, 401);
 });
 
-test("PATCH /api/v1/admin/newsletter/subscribers/:id/status requires newsletter.manage permission", { skip: !pool }, async () => {
+test("PATCH /api/v1/newsletter/admin/subscribers/:id/status requires newsletter.manage permission", { skip: !pool }, async () => {
   await resetRows();
   const contributorId = await createUser("contributor@example.test", "contributor");
   const { sessionId, csrfToken } = await createSession(contributorId);
-  const res = await request("PATCH", "/api/v1/admin/newsletter/subscribers/00000000-0000-0000-0000-000000000000/status", {
+  const res = await request("PATCH", "/api/v1/newsletter/admin/subscribers/00000000-0000-0000-0000-000000000000/status", {
     sessionId, csrfToken,
     body: { status: "unsubscribed" },
   });
   assert.equal(res.status, 403);
 });
 
-test("PATCH /api/v1/admin/newsletter/subscribers/:id/status updates subscriber status", { skip: !pool }, async () => {
+test("PATCH /api/v1/newsletter/admin/subscribers/:id/status updates subscriber status", { skip: !pool }, async () => {
   await resetRows();
   const adminId = await createUser("admin@example.test", "administrator");
   const { sessionId, csrfToken } = await createSession(adminId);
@@ -290,7 +290,7 @@ test("PATCH /api/v1/admin/newsletter/subscribers/:id/status updates subscriber s
      RETURNING id`,
     ["subscriber@example.test"]
   );
-  const res = await request("PATCH", `/api/v1/admin/newsletter/subscribers/${subscriber.rows[0].id}/status`, {
+  const res = await request("PATCH", `/api/v1/newsletter/admin/subscribers/${subscriber.rows[0].id}/status`, {
     sessionId, csrfToken,
     body: { status: "unsubscribed" },
   });
@@ -300,22 +300,22 @@ test("PATCH /api/v1/admin/newsletter/subscribers/:id/status updates subscriber s
   assert.equal(res.body.subscriber.subscription_status, "unsubscribed");
 });
 
-test("PATCH /api/v1/admin/newsletter/subscribers/:id/status returns 404 for nonexistent subscriber", { skip: !pool }, async () => {
+test("PATCH /api/v1/newsletter/admin/subscribers/:id/status returns 404 for nonexistent subscriber", { skip: !pool }, async () => {
   await resetRows();
   const adminId = await createUser("admin@example.test", "administrator");
   const { sessionId, csrfToken } = await createSession(adminId);
-  const res = await request("PATCH", "/api/v1/admin/newsletter/subscribers/00000000-0000-0000-0000-000000000000/status", {
+  const res = await request("PATCH", "/api/v1/newsletter/admin/subscribers/00000000-0000-0000-0000-000000000000/status", {
     sessionId, csrfToken,
     body: { status: "unsubscribed" },
   });
   assert.equal(res.status, 404);
 });
 
-test("PATCH /api/v1/admin/newsletter/subscribers/:id/status rejects invalid status", { skip: !pool }, async () => {
+test("PATCH /api/v1/newsletter/admin/subscribers/:id/status rejects invalid status", { skip: !pool }, async () => {
   await resetRows();
   const adminId = await createUser("admin@example.test", "administrator");
   const { sessionId, csrfToken } = await createSession(adminId);
-  const res = await request("PATCH", "/api/v1/admin/newsletter/subscribers/00000000-0000-0000-0000-000000000000/status", {
+  const res = await request("PATCH", "/api/v1/newsletter/admin/subscribers/00000000-0000-0000-0000-000000000000/status", {
     sessionId, csrfToken,
     body: { status: "invalid" },
   });
@@ -323,26 +323,26 @@ test("PATCH /api/v1/admin/newsletter/subscribers/:id/status rejects invalid stat
 });
 
 // ---------------------------------------------------------------------------
-// GET /api/v1/admin/newsletter/stats (admin)
+// GET /api/v1/newsletter/admin/stats (admin)
 // ---------------------------------------------------------------------------
 
-test("GET /api/v1/admin/newsletter/stats requires authentication", { skip: !pool }, async () => {
+test("GET /api/v1/newsletter/admin/stats requires authentication", { skip: !pool }, async () => {
   await resetRows();
-  const res = await request("GET", "/api/v1/admin/newsletter/stats");
+  const res = await request("GET", "/api/v1/newsletter/admin/stats");
   assert.equal(res.status, 401);
 });
 
-test("GET /api/v1/admin/newsletter/stats requires newsletter.manage permission", { skip: !pool }, async () => {
+test("GET /api/v1/newsletter/admin/stats requires newsletter.manage permission", { skip: !pool }, async () => {
   await resetRows();
   const contributorId = await createUser("contributor@example.test", "contributor");
   const { sessionId, csrfToken } = await createSession(contributorId);
-  const res = await request("GET", "/api/v1/admin/newsletter/stats", {
+  const res = await request("GET", "/api/v1/newsletter/admin/stats", {
     sessionId, csrfToken,
   });
   assert.equal(res.status, 403);
 });
 
-test("GET /api/v1/admin/newsletter/stats returns subscriber counts", { skip: !pool }, async () => {
+test("GET /api/v1/newsletter/admin/stats returns subscriber counts", { skip: !pool }, async () => {
   await resetRows();
   const adminId = await createUser("admin@example.test", "administrator");
   const { sessionId, csrfToken } = await createSession(adminId);
@@ -351,7 +351,7 @@ test("GET /api/v1/admin/newsletter/stats returns subscriber counts", { skip: !po
      VALUES ($1, 'subscribed', 'verified'), ($2, 'pending', 'unverified'), ($3, 'unsubscribed', 'unverified')`,
     ["a@example.test", "b@example.test", "c@example.test"]
   );
-  const res = await request("GET", "/api/v1/admin/newsletter/stats", {
+  const res = await request("GET", "/api/v1/newsletter/admin/stats", {
     sessionId, csrfToken,
   });
   assert.equal(res.status, 200);
@@ -369,13 +369,13 @@ test("concurrent subscriptions of the same email do not create duplicates", { sk
   await resetRows();
   const email = "concurrent@example.test";
 
-  // Fire 10 concurrent subscribe requests for the same email
-  const promises = Array.from({ length: 10 }, () =>
+  // Fire 5 concurrent subscribe requests for the same email
+  const promises = Array.from({ length: 5 }, () =>
     request("POST", "/api/v1/newsletter/subscribe", { body: { email } })
   );
   const results = await Promise.all(promises);
 
-  // Every request must return 200 (no unexpected 500s)
+  // Every request must return 200 (no unexpected 500s or 429s)
   for (const res of results) {
     assert.equal(res.status, 200, `Expected 200, got ${res.status}: ${JSON.stringify(res.body)}`);
   }
@@ -384,7 +384,7 @@ test("concurrent subscriptions of the same email do not create duplicates", { sk
   const created = results.filter((r) => r.body.alreadySubscribed === false);
   const duplicates = results.filter((r) => r.body.alreadySubscribed === true);
   assert.equal(created.length, 1, `Expected 1 created, got ${created.length}`);
-  assert.equal(duplicates.length, 9, `Expected 9 duplicates, got ${duplicates.length}`);
+  assert.equal(duplicates.length, 4, `Expected 4 duplicates, got ${duplicates.length}`);
 
   // Exactly one subscriber row must exist in the database
   const count = await pool.query(

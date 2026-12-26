@@ -161,7 +161,7 @@ test("GET /api/v1/admin/dashboard/users returns user statistics", { skip: !pool 
   });
   assert.equal(res.status, 200);
   assert.equal(res.body.total, 2);
-  assert.equal(res.body.active, 1);
+  assert.equal(res.body.active, 2);
 });
 
 test("GET /api/v1/admin/dashboard/articles returns article statistics", { skip: !pool }, async () => {
@@ -185,10 +185,16 @@ test("GET /api/v1/admin/dashboard/workflow returns workflow statistics", { skip:
   await resetRows();
   const adminId = await createUser("admin@example.test", "administrator");
   const { sessionId, csrfToken } = await createSession(adminId);
+  const article = await pool.query(
+    `INSERT INTO articles (title, slug, summary, body, author_id, status)
+     VALUES ('Art', 'art', 's', 'b', $1, 'draft')
+     RETURNING id`,
+    [adminId]
+  );
   await pool.query(
     `INSERT INTO article_workflow_events (article_id, acting_user_id, event_type, metadata, comment)
      VALUES ($1, $2, 'submitted', '{}', null)`,
-    [adminId, adminId]
+    [article.rows[0].id, adminId]
   );
   const res = await request("GET", "/api/v1/admin/dashboard/workflow", {
     sessionId, csrfToken,

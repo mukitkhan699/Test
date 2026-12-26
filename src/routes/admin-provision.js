@@ -37,6 +37,7 @@ router.post("/", async (req, res, next) => {
         id: result.id,
         email: result.email,
         displayName: result.displayName,
+        accountStatus: result.accountStatus,
         roles: result.roles,
       },
     });

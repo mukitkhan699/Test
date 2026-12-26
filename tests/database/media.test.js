@@ -154,7 +154,7 @@ test("POST /api/v1/media creates media metadata for authenticated owner", { skip
   assert.equal(res.body.status, "registered");
   assert.equal(res.body.media.original_filename, "document.pdf");
   assert.equal(res.body.media.mime_type, "application/pdf");
-  assert.equal(res.body.media.file_size_bytes, 1024);
+  assert.equal(Number(res.body.media.file_size_bytes), 1024);
   assert.equal(res.body.media.owner_id, userId);
   assert.equal(res.body.media.visibility, "private");
   assert.equal(res.body.media.processing_status, "pending");
