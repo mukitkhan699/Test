@@ -150,7 +150,7 @@ router.patch(
   requirePermission("newsletter.manage"),
   async (req, res, next) => {
     try {
-      const { subscriberId } = req.params;
+      const { id: subscriberId } = req.params;
       const { status } = req.body || {};
 
       if (!status || !["subscribed", "unsubscribed"].includes(status)) {
