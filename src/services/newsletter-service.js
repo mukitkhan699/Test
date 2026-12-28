@@ -79,7 +79,7 @@ async function subscribe(pool, { email }) {
       return {
         subscriber: { ...subscriber, subscription_status: "pending" },
         created: false,
-        alreadySubscribed: false,
+        alreadySubscribed: true,
         plainToken,
       };
     }
