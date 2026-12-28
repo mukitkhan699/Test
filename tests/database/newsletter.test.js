@@ -23,6 +23,9 @@ async function resetRows() {
   await pool.query("DELETE FROM sessions");
   await pool.query("DELETE FROM user_roles");
   await pool.query("DELETE FROM users");
+  // Isolate rate-limit counters between tests so concurrency tests are
+  // deterministic regardless of how many subscribe calls earlier tests made.
+  await pool.query("DELETE FROM rate_limits");
 }
 
 async function createUser(email, roleSlug) {
@@ -369,8 +372,10 @@ test("concurrent subscriptions of the same email do not create duplicates", { sk
   await resetRows();
   const email = "concurrent@example.test";
 
-  // Fire 2 concurrent subscribe requests for the same email
-  const promises = Array.from({ length: 2 }, () =>
+  // Fire 5 concurrent subscribe requests for the same email. The subscribe
+  // limiter allows 5 requests per window, so all 5 must return 200; the
+  // service's ON CONFLICT (email) DO NOTHING guarantees exactly one row.
+  const promises = Array.from({ length: 5 }, () =>
     request("POST", "/api/v1/newsletter/subscribe", { body: { email } })
   );
   const results = await Promise.all(promises);
@@ -384,7 +389,7 @@ test("concurrent subscriptions of the same email do not create duplicates", { sk
   const created = results.filter((r) => r.body.alreadySubscribed === false);
   const duplicates = results.filter((r) => r.body.alreadySubscribed === true);
   assert.equal(created.length, 1, `Expected 1 created, got ${created.length}`);
-  assert.equal(duplicates.length, 1, `Expected 1 duplicate, got ${duplicates.length}`);
+  assert.equal(duplicates.length, 4, `Expected 4 duplicates, got ${duplicates.length}`);
 
   // Exactly one subscriber row must exist in the database
   const count = await pool.query(
