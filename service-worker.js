@@ -6,6 +6,7 @@ const files = [
   "/styles.css",
   "/script.js",
   "/app.js",
+  "/auth.js",
   "/icon.png",
   "/manifest.json",
   "/images/earth-at-night.webp",
@@ -49,6 +50,11 @@ self.addEventListener("activate", event => {
 });
 
 self.addEventListener("fetch", event => {
+  const url = new URL(event.request.url);
+  // Never serve or cache authenticated API responses or account data.
+  if (url.pathname.startsWith("/api/")) {
+    return fetch(event.request);
+  }
   event.respondWith(
     caches.match(event.request)
       .then(response => {
