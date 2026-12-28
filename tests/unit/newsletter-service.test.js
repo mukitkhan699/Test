@@ -53,3 +53,47 @@ test("randomToken produces unique base64url strings", () => {
   assert.notEqual(a, b);
   assert.equal(/^[A-Za-z0-9_-]+$/.test(a), true);
 });
+
+test("reactivation UPDATE uses correctly numbered parameters ($1, $2)", async () => {
+  const captured = [];
+  const client = {
+    query: async (sql, params = []) => {
+      captured.push({ sql, params });
+      if (sql.trim().startsWith("BEGIN")) return {};
+      if (sql.trim().startsWith("COMMIT")) return {};
+      if (sql.trim().startsWith("SELECT")) {
+        return {
+          rows: [
+            {
+              id: "sub-id-1",
+              email: "old@example.test",
+              subscription_status: "unsubscribed",
+              verification_status: "unverified",
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+      return { rows: [], rowCount: 1 };
+    },
+    release: () => {},
+  };
+  const pool = { connect: async () => client };
+
+  await newsletterService.subscribe(pool, { email: "old@example.test" });
+
+  // Find the token UPDATE query (verification_token_hash = $1)
+  const tokenUpdate = captured.find((c) =>
+    c.sql.includes("verification_token_hash = $1")
+  );
+  assert.ok(tokenUpdate, "token UPDATE query was not executed");
+
+  // $1 = tokenHash, $2 = subscriber.id. There must be no $3 reference.
+  assert.equal(
+    tokenUpdate.sql.includes("$3"),
+    false,
+    "UPDATE query must not reference unbound $3 parameter"
+  );
+  assert.equal(tokenUpdate.params.length, 2);
+  assert.equal(tokenUpdate.params[1], "sub-id-1");
+});

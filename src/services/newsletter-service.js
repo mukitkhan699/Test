@@ -72,7 +72,7 @@ async function subscribe(pool, { email }) {
         `UPDATE newsletter_subscribers
          SET verification_token_hash = $1,
              updated_at = now()
-         WHERE id = $3`,
+         WHERE id = $2`,
         [tokenHash, subscriber.id]
       );
 
