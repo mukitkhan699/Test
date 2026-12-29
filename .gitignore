@@ -6,3 +6,8 @@ coverage/
 *.log
 npm-debug.log*
 .DS_Store
+# Local OAuth token files (never commit refresh/access tokens)
+.oauth-tokens*
+oauth-tokens.json
+gmail-tokens.json
+*.oauth-token

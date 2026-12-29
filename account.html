@@ -2,17 +2,170 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="google-adsense-account" content="ca-pub-5643196088825095"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Account access information for ZUNARI Knowledge Hub.">
+  <meta name="description" content="Account access for ZUNARI Knowledge Hub — sign in, register, and manage your profile.">
   <meta name="robots" content="noindex, follow"><meta name="theme-color" content="#070a10">
   <link rel="canonical" href="https://zunari.onrender.com/account.html">
   <title>Account access | ZUNARI Knowledge Hub</title>
-  <link rel="icon" type="image/png" href="icon.png"><link rel="stylesheet" href="styles.css"><script src="script.js" defer></script><script src="app.js" defer></script>
+  <link rel="icon" type="image/png" href="icon.png"><link rel="stylesheet" href="styles.css"><script src="script.js" defer></script><script src="app.js" defer></script><script type="module" src="auth.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header"><div class="container header-inner"><a class="brand" href="index.html" aria-label="ZUNARI Knowledge Hub home"><svg class="brand-mark" viewBox="0 0 48 40" aria-hidden="true"><path d="M24 8C18 3 10 3 3 5v27c8-2 15-1 21 4V8Zm0 0c6-5 14-5 21-3v27c-8-2-15-1-21 4V8Z" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span class="brand-copy"><strong>KNOWLEDGE HUB</strong><small>Discover · Learn · Share</small></span></a><nav class="primary-nav" id="primary-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="blog.html">Articles</a><a href="resources.html#research">Research</a><a href="stories.html">Stories</a><a href="resources.html">Resources</a><a href="pdf-library.html">PDF Library</a><a href="about.html">About</a></nav><div class="header-actions"><button class="icon-button search-toggle" type="button" aria-label="Open search" aria-expanded="false" aria-controls="search-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button class="icon-button menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></div></div><div class="search-panel" id="search-panel" hidden><form class="container search-form" role="search"><label class="sr-only" for="site-search">Search publications</label><input id="site-search" type="search" placeholder="Search articles, stories, and resources"><button class="button button-gold" type="submit">Search</button><button class="search-close" type="button" aria-label="Close search">×</button></form></div></header>
-  <main id="main"><section class="page-intro"><div class="container"><p class="eyebrow"><span></span> Member access</p><h1>Account access</h1><p>Sign-in and registration are not available in this static publication.</p></div></section><section class="page-content"><div class="container"><section class="account-notice" id="register"><h2>Accounts are not connected yet</h2><p>This site is deployed as static HTML and has no authentication service, user database, or secure account-management API. We do not collect or store passwords here. Member registration and the administration/review interface require a backend before they can be enabled safely.</p><p style="margin-top:14px"><a class="button button-gold" href="index.html">Continue exploring</a></p></section></div></section></main>
-  <footer class="site-footer"><div class="container footer-main"><div class="footer-about"><a class="brand footer-brand" href="index.html"><svg class="brand-mark" viewBox="0 0 48 40" aria-hidden="true"><path d="M24 8C18 3 10 3 3 5v27c8-2 15-1 21 4V8Zm0 0c6-5 14-5 21-3v27c-8-2-15-1-21 4V8Z" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span class="brand-copy"><strong>KNOWLEDGE HUB</strong><small>Discover · Learn · Share</small></span></a><p>An independent home for knowledge, original perspectives, and learning resources.</p></div><div class="footer-links"><h2>Explore</h2><a href="blog.html">Articles</a><a href="stories.html">Stories</a><a href="resources.html">Resources</a><a href="pdf-library.html">PDF Library</a></div><div class="footer-links"><h2>About</h2><a href="about.html">Our publication</a><a href="gallery.html">Gallery</a><a href="rss.xml">RSS feed</a><a href="sitemap.xml">Sitemap</a></div></div><div class="container footer-bottom"><span>© <span data-current-year>2026</span> ZUNARI Knowledge Hub</span><span>Independent publishing · Knowledge for everyone</span></div></footer>
-  <nav class="mobile-bottom-nav" aria-label="Quick navigation"><a href="index.html"><span aria-hidden="true">⌂</span>Home</a><a href="blog.html"><span aria-hidden="true">⌕</span>Explore</a><a class="mobile-nav-current" href="account.html" aria-current="page"><span aria-hidden="true">♙</span>Account</a><a href="resources.html"><span aria-hidden="true">•••</span>More</a></nav>
-</body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="ZUNARI Knowledge Hub home"><svg class="brand-mark" viewBox="0 0 48 40" aria-hidden="true"><path d="M24 8C18 3 10 3 3 5v27c8-2 15-1 21 4V8Zm0 0c6-5 14-5 21-3v27c-8-2-15-1-21 4V8Z" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span class="brand-copy"><strong>KNOWLEDGE HUB</strong><small>Discover · Learn · Share</small></span></a>
+      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="blog.html">Articles</a><a href="resources.html#research">Research</a><a href="stories.html">Stories</a><a href="resources.html">Resources</a><a href="pdf-library.html">PDF Library</a><a href="about.html">About</a></nav>
+      <div class="header-actions">
+        <button class="icon-button search-toggle" type="button" aria-label="Open search" aria-expanded="false" aria-controls="search-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button>
+        <button class="icon-button menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <div id="auth-nav" class="auth-nav" aria-label="Account actions"></div>
+      </div>
+    </div>
+    <div class="search-panel" id="search-panel" hidden><form class="container search-form" role="search"><label class="sr-only" for="site-search">Search publications</label><input id="site-search" type="search" placeholder="Search articles, stories, and resources"><button class="button button-gold" type="submit">Search</button><button class="search-close" type="button" aria-label="Close search">×</button></form></div>
+  </header>
+
+  <main id="main">
+    <section class="page-intro">
+      <div class="container">
+        <p class="eyebrow"><span></span> Member access</p>
+        <h1>Account</h1>
+      </div>
+    </section>
+
+    <section class="page-content">
+      <div class="container">
+
+        <!-- Auth state: not authenticated -->
+        <section id="auth-unauthenticated">
+          <div class="auth-tabs">
+            <button class="auth-tab is-active" data-tab="login">Sign in</button>
+            <button class="auth-tab" data-tab="register">Register</button>
+          </div>
+
+          <div class="auth-panel" id="panel-login">
+            <h2>Sign in to your account</h2>
+            <form id="form-login" class="auth-form">
+              <div class="auth-field">
+                <label for="login-email">Email address</label>
+                <input id="login-email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+              </div>
+              <div class="auth-field">
+                <label for="login-password">Password</label>
+                <input id="login-password" type="password" name="password" required autocomplete="current-password">
+              </div>
+              <p class="field-error" id="login-error" hidden></p>
+              <button class="button button-gold" type="submit">Sign in</button>
+            </form>
+            <p class="auth-footer">New to ZUNARI? <button type="button" class="tab-link" data-tab="register">Create an account</button></p>
+          </div>
+
+          <div class="auth-panel hidden" id="panel-register">
+            <h2>Create your account</h2>
+            <form id="form-register" class="auth-form">
+              <div class="auth-field">
+                <label for="register-email">Email address</label>
+                <input id="register-email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+              </div>
+              <div class="auth-field">
+                <label for="register-displayName">Display name</label>
+                <input id="register-displayName" type="text" name="displayName" placeholder="Your name" required autocomplete="name">
+              </div>
+              <div class="auth-field">
+                <label for="register-password">Password</label>
+                <input id="register-password" type="password" name="password" placeholder="At least 12 characters" required autocomplete="new-password">
+                <span class="field-error" id="register-password-hint" style="font-size:10px;color:var(--faint);">12+ characters, at least 3 types (lower, upper, digit, symbol)</span>
+              </div>
+              <p class="field-error" id="register-error" hidden></p>
+              <button class="button button-gold" type="submit">Create account</button>
+            </form>
+            <p class="auth-footer">Already have an account? <button type="button" class="tab-link" data-tab="login">Sign in</button></p>
+          </div>
+
+          <section class="account-notice">
+            <h2>About accounts</h2>
+            <p>Registration creates a Reader account. You can read publications, manage your own newsletter subscription, and update your profile. Administrator and Editor accounts are provisioned separately through a secure backend process — they cannot be requested through public registration.</p>
+          </section>
+        </section>
+
+        <!-- Auth state: authenticated -->
+        <section id="auth-authenticated" hidden>
+          <div id="auth-profile" class="auth-user">
+            <h2>Your profile</h2>
+            <div class="auth-user-meta">
+              <div class="meta-row"><span class="meta-key">Email</span><span id="profile-email">—</span></div>
+              <div class="meta-row"><span class="meta-key">Role</span><span id="profile-role">—</span></div>
+              <div class="meta-row"><span class="meta-key">Account status</span><span id="profile-status">—</span></div>
+            </div>
+            <button class="button button-outline" id="btn-logout">Sign out</button>
+          </div>
+        </section>
+
+        <!-- Password reset -->
+        <section id="panel-reset-request" class="hidden">
+          <h2>Reset your password</h2>
+          <form id="form-reset-request" class="auth-form">
+            <div class="auth-field">
+              <label for="reset-email">Email address</label>
+              <input id="reset-email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+            </div>
+            <p class="field-error" id="reset-error" hidden></p>
+            <button class="button button-gold" type="submit">Request reset link</button>
+          </form>
+          <p class="auth-footer">If an account exists for that address, a reset link will be sent. If you don&rsquo;t see it, check your spam folder.</p>
+        </section>
+
+        <section id="panel-reset-confirm" class="hidden">
+          <h2>Set a new password</h2>
+          <form id="form-reset-confirm" class="auth-form">
+            <div class="auth-field">
+              <label for="reset-token">Reset token</label>
+              <input id="reset-token" type="text" name="token" placeholder="Paste the token from your email" required>
+            </div>
+            <div class="auth-field">
+              <label for="reset-new-password">New password</label>
+              <input id="reset-new-password" type="password" name="password" placeholder="At least 12 characters" required autocomplete="new-password">
+            </div>
+            <p class="field-error" id="reset-confirm-error" hidden></p>
+            <button class="button button-gold" type="submit">Reset password</button>
+          </form>
+        </section>
+
+        <!-- Email verification -->
+        <section id="panel-verify-request" class="hidden">
+          <h2>Verify your email</h2>
+          <form id="form-verify-request" class="auth-form">
+            <div class="auth-field">
+              <label for="verify-email">Email address</label>
+              <input id="verify-email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
+            </div>
+            <p class="field-error" id="verify-error" hidden></p>
+            <button class="button button-gold" type="submit">Send verification link</button>
+          </form>
+        </section>
+
+        <section id="panel-verify-confirm" class="hidden">
+          <h2>Confirm email verification</h2>
+          <form id="form-verify-confirm" class="auth-form">
+            <div class="auth-field">
+              <label for="verify-token">Verification token</label>
+              <input id="verify-token" type="text" name="token" placeholder="Paste the token from your email" required>
+            </div>
+            <p class="field-error" id="verify-confirm-error" hidden></p>
+            <button class="button button-gold" type="submit">Verify email</button>
+          </form>
+        </section>
+
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <div class="container footer-main">
+        <div class="footer-about">
+          <a class="brand footer-brand" href="index.html"><svg class="brand-mark" viewBox="0 0 48 40" aria-hidden="true"><path d="M24 8C18 3 10 3 3 5v27c8-2 15-1 21 4V8Zm0 0c6-5 14-5 21-3v27c-8-2-15-1-21 4V8Z" fill="none" stroke="currentColor" stroke-width="2.4"/></svg><span class="brand-copy"><strong>KNOWLEDGE HUB</strong><small>Discover · Learn · Share</small></span></a><p>An independent home for knowledge, original perspectives, and learning resources.</p></div>
+        <div class="footer-links"><h2>Explore</h2><a href="blog.html">Articles</a><a href="stories.html">Stories</a><a href="resources.html">Resources</a><a href="pdf-library.html">PDF Library</a></div>
+        <div class="footer-links"><h2>About</h2><a href="about.html">Our publication</a><a href="gallery.html">Gallery</a><a href="rss.xml">RSS feed</a><a href="sitemap.xml">Sitemap</a></div>
+      </div>
+      <div class="container footer-bottom"><span>© <span data-current-year>2026</span> ZUNARI Knowledge Hub</span><span>Independent publishing · Knowledge for everyone</span></div>
+    </footer>
+    <nav class="mobile-bottom-nav" aria-label="Quick navigation"><a href="index.html"><span aria-hidden="true">⌂</span>Home</a><a href="blog.html"><span aria-hidden="true">⌕</span>Explore</a><a class="mobile-nav-current" href="account.html" aria-current="page"><span aria-hidden="true">♙</span>Account</a><a href="resources.html"><span aria-hidden="true">•••</span>More</a></nav>
+  </body>
 </html>

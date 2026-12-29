@@ -1,8 +1,17 @@
 const { withTransaction } = require("../database/transaction");
 const { randomToken, hashToken } = require("../utils/crypto");
+const {
+  GmailTransport,
+  resetPasswordTemplate,
+  verifyEmailTemplate,
+  escapeHtml,
+} = require("./email-providers/gmail-transport");
 
 const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 const VALID_TABLES = new Set(["password_reset_tokens", "email_verification_tokens"]);
+
+// Gmail API transport adapter (replaceable provider).
+const gmailTransport = new GmailTransport();
 
 class TokenError extends Error {
   constructor(code, message, status = 400) {
@@ -102,7 +111,7 @@ function isEmailTransportReady() {
   return process.env.NODE_ENV !== "production" || process.env.EMAIL_TRANSPORT_READY === "true";
 }
 
-async function sendToken(email, token, type) {
+async function sendToken(email, token, type, pool) {
   if (process.env.NODE_ENV === "production") {
     if (!isEmailTransportReady()) {
       const error = new Error("Email delivery unavailable");
@@ -110,17 +119,65 @@ async function sendToken(email, token, type) {
       error.status = 503;
       throw error;
     }
-    // Production email transport not implemented in this milestone.
-    // Any production implementation must be separately justified and approved.
-    const error = new Error("Email delivery unavailable");
-    error.code = "EMAIL_NOT_CONFIGURED";
-    error.status = 503;
-    throw error;
+    if (process.env.GMAIL_API_ENABLED !== "true") {
+      const error = new Error("Email delivery unavailable");
+      error.code = "EMAIL_NOT_CONFIGURED";
+      error.status = 503;
+      throw error;
+    }
+
+    const templates = {
+      "password-reset": resetPasswordTemplate(token),
+      "verify-email": verifyEmailTemplate(token),
+    };
+    const template = templates[type] || {
+      subject: "ZUNARI Knowledge Hub",
+      text: token,
+      html: "<p>" + escapeHtml(token) + "</p>",
+    };
+
+    try {
+      return await gmailTransport.send({
+        to: email,
+        subject: template.subject,
+        html: template.html,
+        text: template.text,
+      });
+    } catch (error) {
+      // Log failed delivery attempt before re-throwing.
+      if (pool) {
+        try {
+          await pool.query(
+            `INSERT INTO email_delivery_logs
+              (user_id, email, type, status, error_code, error_message, provider)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [null, email, type, 'failed', error.code || 'UNKNOWN', error.message || error.toString(), 'gmail']
+          );
+        } catch (_logError) {
+          // Best-effort logging; never mask the original error.
+        }
+      }
+      throw error;
+    }
   }
 
   // Development-only console transport. Plaintext tokens must never be
   // logged in production.
   console.log(`[${type}] token for ${email}: ${token}`);
+
+  // Log development delivery attempt if pool is provided.
+  if (pool) {
+    try {
+      await pool.query(
+        `INSERT INTO email_delivery_logs
+          (user_id, email, type, status, error_code, error_message, provider)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [null, email, type, 'sent', null, null, 'development']
+      );
+    } catch (_logError) {
+      // Best-effort logging; never mask the original operation.
+    }
+  }
 }
 
 async function cleanupExpiredTokens(pool) {

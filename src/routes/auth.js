@@ -157,11 +157,18 @@ router.post("/password-reset/request", resetRequestLimiter, async (req, res, nex
       });
       plainToken = created.plainToken;
 
-      await tokenService.sendToken(email, plainToken, "password-reset");
+      await tokenService.sendToken(email, plainToken, "password-reset", pool);
     } catch (error) {
-      // Delivery failed: invalidate the token so it cannot be used,
-      // then return a generic error without revealing account existence.
+      // Delivery failed. Tokens are only revoked for an explicitly
+      // identified, permanent, recipient-specific delivery rejection
+      // (error.shouldRevoke === true). All other failures — OAuth
+      // credential errors, quota errors, insufficient permissions,
+      // rate limiting, provider outages, network timeouts, invalid MIME,
+      // ambiguous outcomes — preserve the token until its expiration.
       if (error.code === "EMAIL_NOT_CONFIGURED") {
+        return res.status(503).json({ error: "Email delivery unavailable" });
+      }
+      if (error.isRetryable || !error.shouldRevoke) {
         return res.status(503).json({ error: "Email delivery unavailable" });
       }
       try {
@@ -281,9 +288,12 @@ router.post("/verify-email/request", verifyRequestLimiter, async (req, res, next
       });
       plainToken = created.plainToken;
 
-      await tokenService.sendToken(email, plainToken, "verify-email");
+      await tokenService.sendToken(email, plainToken, "verify-email", pool);
     } catch (error) {
       if (error.code === "EMAIL_NOT_CONFIGURED") {
+        return res.status(503).json({ error: "Email delivery unavailable" });
+      }
+      if (error.isRetryable || !error.shouldRevoke) {
         return res.status(503).json({ error: "Email delivery unavailable" });
       }
       try {
