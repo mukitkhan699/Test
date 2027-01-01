@@ -347,9 +347,27 @@ function buildPageDocument({ authPage = true } = {}) {
   return doc;
 }
 
-function loadScript(doc, auth) {
-  const location = { search: "", href: "http://localhost/account.html" };
-  const window = { location, zunariAuth: auth };
+function loadScript(doc, auth, locationOverrides = {}) {
+  const location = {
+    search: "",
+    href: "http://localhost/account.html",
+    hash: "",
+    ...locationOverrides,
+  };
+  const windowListeners = new Map();
+  const window = {
+    location,
+    zunariAuth: auth,
+    addEventListener(type, listener) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(listener);
+    },
+    dispatchEvent(event) {
+      for (const listener of windowListeners.get(event.type) || []) {
+        listener(event);
+      }
+    },
+  };
   const context = {
     window,
     document: doc,
@@ -676,6 +694,90 @@ test("script.js renders authenticated /me profile fields and public-page nav", a
   assert.equal(publicDoc.querySelector(".header-account").textContent, "Profile");
   assert.equal(publicDoc.querySelector(".header-register").hidden, true);
   assert.equal(publicRuntime.window.location.href, "http://localhost/account.html");
+});
+
+test("script.js opens the register panel for account.html#register and follows hash changes", async () => {
+  const { auth } = makeAuth();
+  const doc = buildPageDocument({ authPage: true });
+  const { window } = loadScript(doc, auth, {
+    href: "http://localhost/account.html#register",
+    hash: "#register",
+  });
+  await flush();
+  assert.equal(doc.getElementById("panel-register").hidden, false);
+  assert.equal(doc.getElementById("panel-login").hidden, true);
+  assert.equal(
+    doc.querySelectorAll(".auth-tab").find((tab) => tab.dataset.tab === "register").classList.contains("is-active"),
+    true
+  );
+
+  window.location.hash = "#login";
+  window.dispatchEvent({ type: "hashchange" });
+  assert.equal(doc.getElementById("panel-login").hidden, false);
+  assert.equal(doc.getElementById("panel-register").hidden, true);
+
+  window.location.hash = "#reset-request";
+  window.dispatchEvent({ type: "hashchange" });
+  assert.equal(doc.getElementById("panel-reset-request").hidden, false);
+  assert.equal(doc.getElementById("auth-unauthenticated").hidden, true);
+});
+
+test("script.js revalidates authentication on persisted pageshow after logout", async () => {
+  let signedIn = true;
+  const { auth } = makeAuth({
+    async me() {
+      if (!signedIn) {
+        throw Object.assign(new Error("Authentication required"), { status: 401 });
+      }
+      return {
+        status: "authenticated",
+        user: {
+          id: "u1",
+          email: "reader@example.test",
+          roles: ["reader"],
+          account_status: "active",
+        },
+        csrfToken: "csrf",
+      };
+    },
+  });
+  const doc = buildPageDocument({ authPage: true });
+  const { window } = loadScript(doc, auth);
+  await flush();
+  assert.equal(doc.getElementById("auth-authenticated").hidden, false);
+  assert.equal(doc.getElementById("profile-email").textContent, "reader@example.test");
+
+  signedIn = false;
+  window.dispatchEvent({ type: "pageshow", persisted: true });
+  await flush();
+  assert.equal(doc.getElementById("auth-authenticated").hidden, true);
+  assert.equal(doc.getElementById("auth-unauthenticated").hidden, false);
+  assert.equal(doc.getElementById("panel-login").hidden, false);
+  assert.equal(doc.querySelector(".header-account").textContent, "Sign in");
+  assert.equal(doc.querySelector(".header-register").hidden, false);
+});
+
+test("script.js shows the duplicate-registration message for HTTP 409", async () => {
+  const { auth } = makeAuth({
+    async register() {
+      throw Object.assign(new Error("Registration could not be completed"), {
+        status: 409,
+      });
+    },
+  });
+  const doc = buildPageDocument({ authPage: true });
+  loadScript(doc, auth);
+  await flush();
+  doc.getElementById("register-email").value = "existing@example.test";
+  doc.getElementById("register-displayName").value = "Existing Reader";
+  doc.getElementById("register-password").value = "Correct-Horse9-Battery";
+  await doc.getElementById("form-register").dispatch("submit");
+  await flush();
+  assert.equal(doc.getElementById("register-error").hidden, false);
+  assert.equal(
+    doc.getElementById("register-error").textContent,
+    "An account with this email already exists."
+  );
 });
 
 test("script.js shows unauthenticated nav on public pages", async () => {

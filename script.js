@@ -200,6 +200,21 @@ document.addEventListener("DOMContentLoaded", () => {
     return null;
   }
 
+  function panelIdFromHash() {
+    const hash = String(window.location.hash || "")
+      .replace(/^#/, "")
+      .trim()
+      .toLowerCase();
+    if (!hash) return null;
+    const candidate = document.getElementById(`panel-${hash}`);
+    if (!candidate || !candidate.classList.contains("auth-panel")) return null;
+    return candidate.id;
+  }
+
+  function defaultAuthPanel() {
+    return panelIdFromHash() || "panel-login";
+  }
+
   function showAuthPanel(panelId) {
     if (!isAuthPage) return;
     const panel = document.getElementById(panelId);
@@ -342,7 +357,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (isAuthPage) {
         if (authUnauthenticated) authUnauthenticated.hidden = false;
         if (authAuthenticated) authAuthenticated.hidden = true;
-        showAuthPanel("panel-login");
+        showAuthPanel(defaultAuthPanel());
       }
       return;
     }
@@ -357,14 +372,28 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     } catch (_error) {
       updateNav(false);
-      if (isAuthPage) showAuthPanel("panel-login");
+      if (isAuthPage) showAuthPanel(defaultAuthPanel());
     }
   }
 
   initAuth().catch(() => {
     updateNav(false);
-    if (isAuthPage) showAuthPanel("panel-login");
+    if (isAuthPage) showAuthPanel(defaultAuthPanel());
   });
+
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("hashchange", () => {
+      if (!isAuthPage || authenticated) return;
+      showAuthPanel(defaultAuthPanel());
+    });
+    window.addEventListener("pageshow", (event) => {
+      if (!event || !event.persisted) return;
+      initAuth().catch(() => {
+        updateNav(false);
+        if (isAuthPage) showAuthPanel(defaultAuthPanel());
+      });
+    });
+  }
 
   // Tab switching between sign in and register
   document.querySelectorAll(".auth-tab").forEach((tab) => {
@@ -450,7 +479,13 @@ document.addEventListener("DOMContentLoaded", () => {
         showAuthPanel("panel-login");
         setSuccess("login-success", "Account created. Please sign in.");
       } catch (error) {
-        setError("register-error", error && error.code === "REGISTRATION_UNAVAILABLE" ? "An account with this email already exists." : "Unable to create account. Please try again.");
+        setError(
+          "register-error",
+          error &&
+            (error.code === "REGISTRATION_UNAVAILABLE" || error.status === 409)
+            ? "An account with this email already exists."
+            : "Unable to create account. Please try again."
+        );
       } finally {
         setFormLoading(formRegister, false);
       }
