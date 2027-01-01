@@ -8,8 +8,13 @@
 // - Plaintext password-reset/verification tokens are never logged.
 // - Dynamic values in email HTML are escaped.
 // - Header values are checked for CR/LF injection.
-// - The transport only sends to the configured sender address; it does
-//   not expose arbitrary public email sending.
+// - Recipient addresses are validated, but this class does not restrict
+//   recipients to the sender address: it emails the account address
+//   supplied by trusted server-side code (the token service). It is not
+//   exposed as a public email-sending endpoint.
+// - Network requests use a bounded timeout. A timed-out Gmail send is
+//   ambiguous and is not retried automatically because Gmail may have
+//   already accepted the message.
 // - Gmail API HTTP 200 means "accepted", NOT "delivered".
 
 const { EmailTransportError } = require("../email-transport");
@@ -22,6 +27,24 @@ const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 // Access tokens are cached in memory with a 60-second safety margin
 // before the reported expiry so we never send an expired token.
 const ACCESS_TOKEN_SAFETY_MARGIN_MS = 60 * 1000;
+
+// Default timeout for OAuth and Gmail HTTP requests (milliseconds).
+// Each request type has its own environment override:
+// - GMAIL_OAUTH_TIMEOUT_MS: token refresh requests
+// - GMAIL_SEND_TIMEOUT_MS: Gmail messages.send requests
+// - GMAIL_HTTP_TIMEOUT_MS: shared fallback for both
+const DEFAULT_HTTP_TIMEOUT_MS = 10000;
+
+function parseTimeoutMs(value, fallback = DEFAULT_HTTP_TIMEOUT_MS) {
+  if (value === undefined || value === null || value === "") {
+    return fallback;
+  }
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return fallback;
+  }
+  return Math.min(Math.floor(parsed), 120000);
+}
 
 // Email address validation (simple, rejects CR/LF for header safety).
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -158,6 +181,16 @@ class GmailTransport {
     this.refreshToken = process.env.GMAIL_REFRESH_TOKEN;
     this.senderAddress = process.env.GMAIL_SENDER_ADDRESS;
     this.enabled = process.env.GMAIL_API_ENABLED === "true";
+    const sharedTimeoutMs = parseTimeoutMs(process.env.GMAIL_HTTP_TIMEOUT_MS);
+    this.httpTimeoutMs = sharedTimeoutMs;
+    this.oauthTimeoutMs = parseTimeoutMs(
+      process.env.GMAIL_OAUTH_TIMEOUT_MS,
+      sharedTimeoutMs
+    );
+    this.sendTimeoutMs = parseTimeoutMs(
+      process.env.GMAIL_SEND_TIMEOUT_MS,
+      sharedTimeoutMs
+    );
 
     // In-memory access token cache (never persisted, never logged).
     this._accessToken = null;
@@ -190,6 +223,33 @@ class GmailTransport {
     }
   }
 
+  async _fetchWithTimeout(url, options, timeoutMs = this.httpTimeoutMs) {
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } catch (error) {
+      if (
+        timedOut ||
+        controller.signal.aborted ||
+        error?.name === "AbortError" ||
+        error?.name === "TimeoutError"
+      ) {
+        const timeoutError = new Error("Request timed out");
+        timeoutError.code = "TIMEOUT";
+        throw timeoutError;
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   // Obtain a Google OAuth 2.0 access token using the refresh token.
   // Results are cached in memory with a safety margin before expiry.
   async _getAccessToken() {
@@ -200,7 +260,7 @@ class GmailTransport {
 
     let res;
     try {
-      res = await fetch(GOOGLE_TOKEN_URL, {
+      res = await this._fetchWithTimeout(GOOGLE_TOKEN_URL, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
@@ -209,8 +269,17 @@ class GmailTransport {
           refresh_token: this.refreshToken,
           grant_type: "refresh_token",
         }).toString(),
-      });
+      }, this.oauthTimeoutMs);
     } catch (error) {
+      if (error?.code === "TIMEOUT") {
+        throw new EmailTransportError(
+          "OAUTH_TIMEOUT",
+          "OAuth token request timed out",
+          504,
+          true,
+          false
+        );
+      }
       // Network failure contacting Google OAuth: ambiguous, retryable.
       throw new EmailTransportError(
         "OAUTH_NETWORK_ERROR",
@@ -290,17 +359,29 @@ class GmailTransport {
     const sendMail = async (accessToken) => {
       let res;
       try {
-        res = await fetch(GMAIL_SEND_ENDPOINT, {
+        res = await this._fetchWithTimeout(GMAIL_SEND_ENDPOINT, {
           method: "POST",
           headers: {
             Authorization: `Bearer ${accessToken}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ raw: encodedRaw }),
-        });
+        }, this.sendTimeoutMs);
       } catch (error) {
-        // Network timeout/failure: ambiguous — the message MAY have
-        // been accepted by Gmail. Treat as retryable, do not revoke.
+        if (error?.code === "TIMEOUT") {
+          // A timed-out send is ambiguous: Gmail may have accepted the
+          // message even though no response was received. Never retry
+          // automatically and never revoke the token.
+          throw new EmailTransportError(
+            "GMAIL_TIMEOUT",
+            "Gmail API request timed out; delivery outcome unknown",
+            504,
+            true,
+            false
+          );
+        }
+        // Network failure: ambiguous — the message MAY have been
+        // accepted by Gmail. Treat as retryable, do not revoke.
         throw new EmailTransportError(
           "GMAIL_NETWORK_ERROR",
           "Unable to reach Gmail API",
@@ -324,10 +405,6 @@ class GmailTransport {
         // Non-JSON error body — treat as generic.
       }
 
-      const errorMessage =
-        errorDetail && errorDetail.message
-          ? String(errorDetail.message)
-          : `Gmail API error: HTTP ${res.status}`;
       const errorCode =
         errorDetail && errorDetail.code ? String(errorDetail.code) : null;
       const errorStatus = errorDetail && errorDetail.status
@@ -411,10 +488,11 @@ class GmailTransport {
         );
       }
 
-      // Any other status: ambiguous — treat as temporary.
+      // Any other status: ambiguous — treat as temporary. Do not
+      // propagate arbitrary provider response text into errors/logs.
       throw new EmailTransportError(
         "GMAIL_API_ERROR",
-        errorMessage,
+        `Gmail API request failed: HTTP ${res.status}`,
         502,
         true,
         false

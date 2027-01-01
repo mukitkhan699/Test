@@ -120,10 +120,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // ---------- Authentication ----------
   const auth = window.zunariAuth;
-  const isAuthPage = document.getElementById("auth-unauthenticated") || document.getElementById("auth-authenticated");
+  const authUnauthenticated = document.getElementById("auth-unauthenticated");
+  const authAuthenticated = document.getElementById("auth-authenticated");
+  const isAuthPage = Boolean(authUnauthenticated || authAuthenticated);
   const authNav = document.getElementById("auth-nav");
   const headerAccount = document.querySelector(".header-account");
   const headerRegister = document.querySelector(".header-register");
+  const accountLink = headerAccount?.getAttribute("href") || "account.html";
+  const registerLink = headerRegister?.getAttribute("href") || "account.html#register";
+  const homeLink = document.querySelector(".brand")?.getAttribute("href") || "index.html";
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  let authenticated = false;
+  let currentUser = null;
 
   function setError(elementId, message) {
     const el = document.getElementById(elementId);
@@ -132,40 +140,155 @@ document.addEventListener("DOMContentLoaded", () => {
       el.textContent = message;
       el.hidden = false;
     } else {
+      el.textContent = "";
       el.hidden = true;
     }
   }
 
-  function showAuthPanel(panelId) {
-    document.querySelectorAll(".auth-panel").forEach((p) => (p.hidden = true));
-    document.querySelectorAll(".auth-tab").forEach((t) => {
-      t.classList.remove("is-active");
-      t.setAttribute("aria-pressed", "false");
-    });
-    const panel = document.getElementById(panelId);
-    const tab = document.querySelector(`[data-tab="${panelId.replace("panel-", "")}"]`);
-    if (panel) panel.hidden = false;
-    if (tab) {
-      tab.classList.add("is-active");
-      tab.setAttribute("aria-pressed", "true");
+  function setSuccess(elementId, message) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    if (message) {
+      el.textContent = message;
+      el.hidden = false;
+    } else {
+      el.textContent = "";
+      el.hidden = true;
     }
   }
 
-  function updateNav(authenticated, user) {
-    // Unauthenticated state
-    document.getElementById("auth-unauthenticated").hidden = authenticated;
-    document.getElementById("auth-authenticated").hidden = !authenticated;
+  function setFormLoading(form, loading, loadingText) {
+    if (!form) return;
+    const submit = form.querySelector('button[type="submit"]');
+    if (!submit) return;
+    if (!submit.dataset || !submit.dataset.originalText) {
+      if (!submit.dataset) submit.dataset = {};
+      submit.dataset.originalText = submit.textContent;
+    }
+    submit.disabled = Boolean(loading);
+    submit.setAttribute("aria-busy", String(Boolean(loading)));
+    submit.textContent = loading
+      ? loadingText || "Please wait…"
+      : submit.dataset.originalText || "Submit";
+  }
 
-    // Header buttons
+  function isValidEmail(value) {
+    return typeof value === "string" && emailPattern.test(value.trim());
+  }
+
+  function validatePassword(value) {
+    if (typeof value !== "string" || !value) return "Password is required.";
+    if (value.length < 12) return "Password must be at least 12 characters.";
+    if (value.length > 128) return "Password must not exceed 128 characters.";
+    const categories = [
+      /[a-z]/.test(value),
+      /[A-Z]/.test(value),
+      /\d/.test(value),
+      /[^A-Za-z0-9]/.test(value),
+    ].filter(Boolean).length;
+    if (categories < 3) return "Password must contain at least three character types.";
+    return null;
+  }
+
+  function unwrapAuthUser(response) {
+    if (auth && typeof auth.unwrapUser === "function") {
+      return auth.unwrapUser(response);
+    }
+    if (response && typeof response === "object" && response.user) {
+      return response.user;
+    }
+    return null;
+  }
+
+  function showAuthPanel(panelId) {
+    if (!isAuthPage) return;
+    const panel = document.getElementById(panelId);
+    if (!panel) return;
+    const isPrimaryPanel = panelId === "panel-login" || panelId === "panel-register";
+
+    document.querySelectorAll(".auth-panel").forEach((item) => {
+      item.hidden = true;
+    });
+    document.querySelectorAll(".auth-tab").forEach((tab) => {
+      tab.classList.remove("is-active");
+      tab.setAttribute("aria-pressed", "false");
+    });
+
+    if (isPrimaryPanel) {
+      if (authenticated) {
+        if (authUnauthenticated) authUnauthenticated.hidden = true;
+        if (authAuthenticated) authAuthenticated.hidden = false;
+        return;
+      }
+      if (authUnauthenticated) authUnauthenticated.hidden = false;
+      if (authAuthenticated) authAuthenticated.hidden = true;
+    } else {
+      if (authUnauthenticated) authUnauthenticated.hidden = true;
+      if (authAuthenticated) authAuthenticated.hidden = true;
+    }
+
+    panel.hidden = false;
+    if (isPrimaryPanel) {
+      const tab = document.querySelector(`[data-tab="${panelId.replace("panel-", "")}"]`);
+      if (tab) {
+        tab.classList.add("is-active");
+        tab.setAttribute("aria-pressed", "true");
+      }
+    }
+  }
+
+  function setAuthNavError(message) {
+    if (!authNav) return;
+    let feedback = document.getElementById("auth-nav-error");
+    if (!feedback) {
+      feedback = document.createElement("span");
+      feedback.id = "auth-nav-error";
+      feedback.className = "field-error";
+      feedback.setAttribute("role", "alert");
+      authNav.appendChild(feedback);
+    }
+    feedback.textContent = message || "";
+    feedback.hidden = !message;
+  }
+
+  async function performLogout(button, onError) {
+    if (!auth) {
+      onError("Unable to sign out. Please try again.");
+      return false;
+    }
+    if (button) button.disabled = true;
+    try {
+      await auth.logout();
+      authenticated = false;
+      currentUser = null;
+      updateNav(false);
+      window.location.href = homeLink;
+      return true;
+    } catch (_error) {
+      if (button) button.disabled = false;
+      onError("Unable to sign out. Please try again.");
+      return false;
+    }
+  }
+
+  function updateNav(isAuthenticated, user) {
+    authenticated = Boolean(isAuthenticated);
+    currentUser = user || null;
+
+    if (authUnauthenticated) authUnauthenticated.hidden = authenticated;
+    if (authAuthenticated) authAuthenticated.hidden = !authenticated;
+
     if (headerAccount) {
       if (authenticated) {
         headerAccount.textContent = "Profile";
-        headerAccount.href = "account.html";
-        headerAccount.classList.replace("button-outline", "button-gold");
+        headerAccount.href = accountLink;
+        headerAccount.classList.remove("button-outline");
+        headerAccount.classList.add("button-gold");
       } else {
         headerAccount.textContent = "Sign in";
-        headerAccount.href = "account.html";
-        headerAccount.classList.replace("button-gold", "button-outline");
+        headerAccount.href = accountLink;
+        headerAccount.classList.remove("button-gold");
+        headerAccount.classList.add("button-outline");
       }
     }
     if (headerRegister) {
@@ -182,21 +305,17 @@ document.addEventListener("DOMContentLoaded", () => {
         logoutBtn.textContent = "Sign out";
         logoutBtn.addEventListener("click", async (event) => {
           event.preventDefault();
-          try {
-            await auth.logout();
-          } catch (_error) {
-            // Ignore logout errors; still clear local state.
-          }
-          window.location.href = "index.html";
+          setAuthNavError("");
+          await performLogout(logoutBtn, setAuthNavError);
         });
         authNav.appendChild(logoutBtn);
       } else {
         const signInBtn = document.createElement("a");
-        signInBtn.href = "account.html";
+        signInBtn.href = accountLink;
         signInBtn.className = "button button-outline";
         signInBtn.textContent = "Sign in";
         const registerBtn = document.createElement("a");
-        registerBtn.href = "account.html#register";
+        registerBtn.href = registerLink;
         registerBtn.className = "button button-gold";
         registerBtn.textContent = "Register";
         authNav.appendChild(signInBtn);
@@ -204,33 +323,50 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // Profile panel content
     if (authenticated && user) {
       const emailEl = document.getElementById("profile-email");
       const roleEl = document.getElementById("profile-role");
       const statusEl = document.getElementById("profile-status");
       if (emailEl) emailEl.textContent = user.email || "—";
-      if (roleEl) roleEl.textContent = (user.roles && user.roles.length ? user.roles.join(", ") : "reader") || "—";
+      if (roleEl) {
+        const roles = Array.isArray(user.roles) ? user.roles.filter(Boolean) : [];
+        roleEl.textContent = roles.length ? roles.join(", ") : "—";
+      }
       if (statusEl) statusEl.textContent = user.account_status || "—";
+      setError("logout-error", "");
     }
   }
 
   async function initAuth() {
-    if (!auth) return;
+    if (!auth) {
+      if (isAuthPage) {
+        if (authUnauthenticated) authUnauthenticated.hidden = false;
+        if (authAuthenticated) authAuthenticated.hidden = true;
+        showAuthPanel("panel-login");
+      }
+      return;
+    }
     try {
-      const user = await auth.me();
+      const response = await auth.me();
+      const user = unwrapAuthUser(response);
+      if (!user) throw new Error("Invalid authentication response");
       updateNav(true, user);
-      if (isAuthPage) showAuthPanel("panel-login");
-    } catch (error) {
-      // Not authenticated (401/404) or auth API disabled — show unauthenticated state.
+      if (isAuthPage) {
+        if (authUnauthenticated) authUnauthenticated.hidden = true;
+        if (authAuthenticated) authAuthenticated.hidden = false;
+      }
+    } catch (_error) {
       updateNav(false);
       if (isAuthPage) showAuthPanel("panel-login");
     }
   }
 
-  initAuth();
+  initAuth().catch(() => {
+    updateNav(false);
+    if (isAuthPage) showAuthPanel("panel-login");
+  });
 
-  // Tab switching
+  // Tab switching between sign in and register
   document.querySelectorAll(".auth-tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       showAuthPanel(`panel-${tab.dataset.tab}`);
@@ -243,21 +379,42 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  // Navigation to password-reset and email-verification panels
+  document.querySelectorAll(".panel-link, [data-panel]").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      showAuthPanel(link.dataset.panel);
+    });
+  });
+
   // Login form
   const formLogin = document.getElementById("form-login");
   if (formLogin) {
     formLogin.addEventListener("submit", async (event) => {
       event.preventDefault();
       setError("login-error", "");
-      const email = document.getElementById("login-email").value;
+      const email = document.getElementById("login-email").value.trim();
       const password = document.getElementById("login-password").value;
+      if (!isValidEmail(email)) {
+        setError("login-error", "Enter a valid email address.");
+        return;
+      }
+      if (!password) {
+        setError("login-error", "Password is required.");
+        return;
+      }
+      setFormLoading(formLogin, true, "Signing in…");
       try {
         await auth.login({ email, password });
-        const user = await auth.me();
+        const response = await auth.me();
+        const user = unwrapAuthUser(response);
+        if (!user) throw new Error("Invalid authentication response");
         updateNav(true, user);
-        window.location.href = "index.html";
+        window.location.href = homeLink;
       } catch (error) {
-        setError("login-error", error.status === 401 ? "Email or password is incorrect." : "Unable to sign in. Please try again.");
+        setError("login-error", error && error.status === 401 ? "Email or password is incorrect." : "Unable to sign in. Please try again.");
+      } finally {
+        setFormLoading(formLogin, false);
       }
     });
   }
@@ -268,18 +425,34 @@ document.addEventListener("DOMContentLoaded", () => {
     formRegister.addEventListener("submit", async (event) => {
       event.preventDefault();
       setError("register-error", "");
-      const email = document.getElementById("register-email").value;
-      const displayName = document.getElementById("register-displayName").value;
+      setSuccess("register-success", "");
+      const email = document.getElementById("register-email").value.trim();
+      const displayName = document.getElementById("register-displayName").value.trim();
       const password = document.getElementById("register-password").value;
+      if (!isValidEmail(email)) {
+        setError("register-error", "Enter a valid email address.");
+        return;
+      }
+      if (displayName.length < 2 || displayName.length > 100) {
+        setError("register-error", "Display name must be between 2 and 100 characters.");
+        return;
+      }
+      const passwordError = validatePassword(password);
+      if (passwordError) {
+        setError("register-error", passwordError);
+        return;
+      }
+      setFormLoading(formRegister, true, "Creating account…");
       try {
         await auth.register({ email, displayName, password });
-        setError("register-error", "");
-        // Auto-show login with email prefilled
         const loginEmail = document.getElementById("login-email");
         if (loginEmail) loginEmail.value = email;
         showAuthPanel("panel-login");
+        setSuccess("login-success", "Account created. Please sign in.");
       } catch (error) {
-        setError("register-error", error.code === "REGISTRATION_UNAVAILABLE" ? "An account with this email already exists." : "Unable to create account. Please try again.");
+        setError("register-error", error && error.code === "REGISTRATION_UNAVAILABLE" ? "An account with this email already exists." : "Unable to create account. Please try again.");
+      } finally {
+        setFormLoading(formRegister, false);
       }
     });
   }
@@ -289,13 +462,8 @@ document.addEventListener("DOMContentLoaded", () => {
   if (btnLogout) {
     btnLogout.addEventListener("click", async (event) => {
       event.preventDefault();
-      try {
-        await auth.logout();
-      } catch (_error) {
-        // Ignore errors.
-      }
-      updateNav(false);
-      window.location.href = "index.html";
+      setError("logout-error", "");
+      await performLogout(btnLogout, (message) => setError("logout-error", message));
     });
   }
 
@@ -305,13 +473,20 @@ document.addEventListener("DOMContentLoaded", () => {
     formResetRequest.addEventListener("submit", async (event) => {
       event.preventDefault();
       setError("reset-error", "");
-      const email = document.getElementById("reset-email").value;
+      setSuccess("reset-success", "");
+      const email = document.getElementById("reset-email").value.trim();
+      if (!isValidEmail(email)) {
+        setError("reset-error", "Enter a valid email address.");
+        return;
+      }
+      setFormLoading(formResetRequest, true, "Sending…");
       try {
         await auth.requestPasswordReset({ email });
-        setError("reset-error", "");
-        showAuthPanel("panel-login");
-      } catch (error) {
+        setSuccess("reset-success", "If an account exists for that address, a reset link will be sent.");
+      } catch (_error) {
         setError("reset-error", "Unable to process request. Please try again.");
+      } finally {
+        setFormLoading(formResetRequest, false);
       }
     });
   }
@@ -322,14 +497,28 @@ document.addEventListener("DOMContentLoaded", () => {
     formResetConfirm.addEventListener("submit", async (event) => {
       event.preventDefault();
       setError("reset-confirm-error", "");
-      const token = document.getElementById("reset-token").value;
+      setSuccess("reset-confirm-success", "");
+      const token = document.getElementById("reset-token").value.trim();
       const password = document.getElementById("reset-new-password").value;
+      if (!token) {
+        setError("reset-confirm-error", "Reset token is required.");
+        return;
+      }
+      const passwordError = validatePassword(password);
+      if (passwordError) {
+        setError("reset-confirm-error", passwordError);
+        return;
+      }
+      setFormLoading(formResetConfirm, true, "Resetting…");
       try {
         await auth.confirmPasswordReset({ token, password });
-        setError("reset-confirm-error", "");
-        showAuthPanel("panel-login");
+        setSuccess("reset-confirm-success", "Password reset successful. You can now sign in.");
+        document.getElementById("reset-token").value = "";
+        document.getElementById("reset-new-password").value = "";
       } catch (error) {
-        setError("reset-confirm-error", "Invalid or expired reset token. Please request a new one.");
+        setError("reset-confirm-error", error && error.status === 404 ? "Invalid or expired reset token. Please request a new one." : "Unable to reset password. Please try again.");
+      } finally {
+        setFormLoading(formResetConfirm, false);
       }
     });
   }
@@ -340,13 +529,20 @@ document.addEventListener("DOMContentLoaded", () => {
     formVerifyRequest.addEventListener("submit", async (event) => {
       event.preventDefault();
       setError("verify-error", "");
-      const email = document.getElementById("verify-email").value;
+      setSuccess("verify-success", "");
+      const email = document.getElementById("verify-email").value.trim();
+      if (!isValidEmail(email)) {
+        setError("verify-error", "Enter a valid email address.");
+        return;
+      }
+      setFormLoading(formVerifyRequest, true, "Sending…");
       try {
         await auth.requestVerifyEmail({ email });
-        setError("verify-error", "");
-        showAuthPanel("panel-login");
-      } catch (error) {
+        setSuccess("verify-success", "If an account exists for that address, a verification link will be sent.");
+      } catch (_error) {
         setError("verify-error", "Unable to process request. Please try again.");
+      } finally {
+        setFormLoading(formVerifyRequest, false);
       }
     });
   }
@@ -357,13 +553,21 @@ document.addEventListener("DOMContentLoaded", () => {
     formVerifyConfirm.addEventListener("submit", async (event) => {
       event.preventDefault();
       setError("verify-confirm-error", "");
-      const token = document.getElementById("verify-token").value;
+      setSuccess("verify-confirm-success", "");
+      const token = document.getElementById("verify-token").value.trim();
+      if (!token) {
+        setError("verify-confirm-error", "Verification token is required.");
+        return;
+      }
+      setFormLoading(formVerifyConfirm, true, "Verifying…");
       try {
         await auth.confirmVerifyEmail({ token });
-        setError("verify-confirm-error", "");
-        showAuthPanel("panel-login");
+        setSuccess("verify-confirm-success", "Email verified successfully. You can now sign in.");
+        document.getElementById("verify-token").value = "";
       } catch (error) {
-        setError("verify-confirm-error", "Invalid or expired verification token.");
+        setError("verify-confirm-error", error && error.status === 404 ? "Invalid or expired verification token." : "Unable to verify email. Please try again.");
+      } finally {
+        setFormLoading(formVerifyConfirm, false);
       }
     });
   }

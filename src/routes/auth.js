@@ -8,7 +8,14 @@ const { createRateLimiter } = require("../middleware/rate-limit");
 const sessionService = require("../services/session-service");
 const { requireSession } = require("../middleware/authentication");
 const { requireCsrf } = require("../middleware/csrf");
-const { parseCookies, getSessionCookieOptions, clearSessionCookie } = require("../utils/cookies");
+const {
+  parseCookies,
+  getSessionCookieOptions,
+  clearSessionCookie,
+  CSRF_COOKIE_NAME,
+  serializeCsrfCookie,
+  clearCsrfCookie,
+} = require("../utils/cookies");
 const { requireExpectedOrigin } = require("../middleware/origin");
 const { normalizeEmail } = require("../utils/validation");
 const { hashPassword, validatePasswordPolicy } = require("../utils/password");
@@ -97,7 +104,10 @@ router.post("/login", loginLimiter, async (req, res, next) => {
       userAgent: req.get("user-agent") || null,
     });
 
-    res.setHeader("Set-Cookie", sessionService.serializeSessionCookie(session.id, session.expiresAt));
+    res.setHeader("Set-Cookie", [
+      sessionService.serializeSessionCookie(session.id, session.expiresAt),
+      serializeCsrfCookie(session.csrfToken, session.expiresAt),
+    ]);
     res.status(200).json({
       status: "authenticated",
       csrfToken: session.csrfToken,
@@ -115,18 +125,37 @@ router.post("/login", loginLimiter, async (req, res, next) => {
 router.post("/logout", requireSession, requireCsrf, async (req, res, next) => {
   try {
     await sessionService.invalidateSession(pool, req.auth.sessionId);
-    res.setHeader("Set-Cookie", clearSessionCookie());
+    res.setHeader("Set-Cookie", [clearSessionCookie(), clearCsrfCookie()]);
     res.status(200).json({ status: "logged_out" });
   } catch (error) {
     next(error);
   }
 });
 
-router.get("/me", requireSession, async (req, res) => {
-  res.status(200).json({
-    status: "authenticated",
-    user: req.auth.user,
-  });
+router.get("/me", requireSession, async (req, res, next) => {
+  try {
+    const cookies = parseCookies(req.headers.cookie);
+    const supplied = cookies[CSRF_COOKIE_NAME];
+    let csrfToken = supplied;
+
+    if (!sessionService.isValidCsrfToken(supplied, req.auth.csrfTokenHash)) {
+      // Restore CSRF state for sessions created before the CSRF cookie
+      // existed, or when the cookie is missing/invalid. The new token is
+      // bound to this session by replacing its stored hash.
+      csrfToken = await sessionService.rotateCsrfToken(pool, req.auth.sessionDbId);
+      res.setHeader("Set-Cookie", [
+        serializeCsrfCookie(csrfToken, req.auth.expiresAt),
+      ]);
+    }
+
+    res.status(200).json({
+      status: "authenticated",
+      user: req.auth.user,
+      csrfToken,
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 // POST /api/v1/auth/password-reset/request
@@ -137,47 +166,57 @@ router.post("/password-reset/request", resetRequestLimiter, async (req, res, nex
       return res.status(400).json({ error: "Invalid email address" });
     }
 
+    // Check email transport readiness before creating any token. Checking
+    // before account lookup also keeps the unavailable response uniform
+    // for existing and non-existing addresses.
+    if (!tokenService.isEmailTransportReady()) {
+      return res.status(503).json({ error: "Email delivery unavailable" });
+    }
+
     const user = await userRepository.findCredentialByEmail(pool, email);
     if (!user || user.deleted_at || user.account_status !== "active") {
       // Generic response to prevent account enumeration
       return res.status(200).json({ status: "reset_token_requested" });
     }
 
-    // Check email transport readiness before creating any token.
-    // In production, fail safely with 503 if delivery is unconfigured.
-    if (!tokenService.isEmailTransportReady()) {
-      return res.status(503).json({ error: "Email delivery unavailable" });
-    }
-
-    let plainToken;
+    let created = null;
     try {
-      const created = await tokenService.createToken(pool, {
+      created = await tokenService.createToken(pool, {
         userId: user.id,
         table: "password_reset_tokens",
       });
-      plainToken = created.plainToken;
-
-      await tokenService.sendToken(email, plainToken, "password-reset", pool);
+      await tokenService.sendToken(
+        email,
+        created.plainToken,
+        "password-reset",
+        pool,
+        { userId: user.id }
+      );
     } catch (error) {
-      // Delivery failed. Tokens are only revoked for an explicitly
-      // identified, permanent, recipient-specific delivery rejection
-      // (error.shouldRevoke === true). All other failures — OAuth
-      // credential errors, quota errors, insufficient permissions,
-      // rate limiting, provider outages, network timeouts, invalid MIME,
-      // ambiguous outcomes — preserve the token until its expiration.
-      if (error.code === "EMAIL_NOT_CONFIGURED") {
-        return res.status(503).json({ error: "Email delivery unavailable" });
+      // Creation failures are internal errors; delivery failures use a
+      // generic response. Tokens are revoked only when delivery definitely
+      // did not happen: missing configuration (EMAIL_NOT_CONFIGURED) or an
+      // explicitly identified permanent recipient-specific rejection
+      // (error.shouldRevoke === true). All other failures — OAuth credential
+      // errors, quota errors, insufficient permissions, rate limiting,
+      // provider outages, network timeouts, invalid MIME, ambiguous
+      // outcomes — preserve the token until its expiration.
+      if (!created) {
+        return next(error);
       }
-      if (error.isRetryable || !error.shouldRevoke) {
-        return res.status(503).json({ error: "Email delivery unavailable" });
-      }
-      try {
-        await tokenService.revokeToken(pool, {
-          tokenId: created.tokenId,
-          table: "password_reset_tokens",
-        });
-      } catch (_revokeError) {
-        // Best-effort revocation; delivery failure is the primary error.
+      const shouldRevoke =
+        error &&
+        (error.code === "EMAIL_NOT_CONFIGURED" ||
+          (!error.isRetryable && error.shouldRevoke === true));
+      if (shouldRevoke && created.tokenId) {
+        try {
+          await tokenService.revokeToken(pool, {
+            tokenId: created.tokenId,
+            table: "password_reset_tokens",
+          });
+        } catch (_revokeError) {
+          // Best-effort revocation; delivery failure is the primary error.
+        }
       }
       return res.status(503).json({ error: "Email delivery unavailable" });
     }
@@ -266,6 +305,10 @@ router.post("/verify-email/request", verifyRequestLimiter, async (req, res, next
       return res.status(400).json({ error: "Invalid email address" });
     }
 
+    if (!tokenService.isEmailTransportReady()) {
+      return res.status(503).json({ error: "Email delivery unavailable" });
+    }
+
     const user = await userRepository.findCredentialByEmail(pool, email);
     if (!user || user.deleted_at || user.account_status !== "active") {
       return res.status(200).json({ status: "verification_token_requested" });
@@ -276,33 +319,36 @@ router.post("/verify-email/request", verifyRequestLimiter, async (req, res, next
       return res.status(200).json({ status: "verification_token_requested" });
     }
 
-    if (!tokenService.isEmailTransportReady()) {
-      return res.status(503).json({ error: "Email delivery unavailable" });
-    }
-
-    let plainToken;
+    let created = null;
     try {
-      const created = await tokenService.createToken(pool, {
+      created = await tokenService.createToken(pool, {
         userId: user.id,
         table: "email_verification_tokens",
       });
-      plainToken = created.plainToken;
-
-      await tokenService.sendToken(email, plainToken, "verify-email", pool);
+      await tokenService.sendToken(
+        email,
+        created.plainToken,
+        "verify-email",
+        pool,
+        { userId: user.id }
+      );
     } catch (error) {
-      if (error.code === "EMAIL_NOT_CONFIGURED") {
-        return res.status(503).json({ error: "Email delivery unavailable" });
+      if (!created) {
+        return next(error);
       }
-      if (error.isRetryable || !error.shouldRevoke) {
-        return res.status(503).json({ error: "Email delivery unavailable" });
-      }
-      try {
-        await tokenService.revokeToken(pool, {
-          tokenId: created.tokenId,
-          table: "email_verification_tokens",
-        });
-      } catch (_revokeError) {
-        // Best-effort revocation.
+      const shouldRevoke =
+        error &&
+        (error.code === "EMAIL_NOT_CONFIGURED" ||
+          (!error.isRetryable && error.shouldRevoke === true));
+      if (shouldRevoke && created.tokenId) {
+        try {
+          await tokenService.revokeToken(pool, {
+            tokenId: created.tokenId,
+            table: "email_verification_tokens",
+          });
+        } catch (_revokeError) {
+          // Best-effort revocation.
+        }
       }
       return res.status(503).json({ error: "Email delivery unavailable" });
     }

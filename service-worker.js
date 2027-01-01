@@ -1,4 +1,4 @@
-const CACHE_NAME = "zunari-knowledge-hub-v6";
+const CACHE_NAME = "zunari-knowledge-hub-v7";
 
 const files = [
   "/",

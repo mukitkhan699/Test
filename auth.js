@@ -6,12 +6,14 @@
 // - Session cookies are HttpOnly and set by the backend; this module never
 //   reads or writes the session cookie value.
 // - CSRF token is held in memory only and sent via the x-csrf-token header.
+//   After a reload it is restored from GET /me, which validates the
+//   HttpOnly CSRF cookie against the active session's stored hash.
 // - All error messages are generic to avoid account enumeration.
 
 const API_BASE = ""; // Same-origin relative paths match backend routes.
 
 // In-memory CSRF token. Populated after login or from /me response.
-// Not persisted to storage.
+// Never persisted to localStorage/sessionStorage.
 let csrfToken = null;
 
 async function _json(method, path, body) {
@@ -39,6 +41,14 @@ async function _setCsrfToken(token) {
   csrfToken = token || null;
 }
 
+// The /me endpoint returns { status, user, csrfToken }. Consumers must use
+// the nested user object rather than treating the wrapper as a user record.
+export function unwrapUser(response) {
+  if (!response || typeof response !== "object") return null;
+  if (!response.user || typeof response.user !== "object") return null;
+  return response.user;
+}
+
 async function register({ email, displayName, password }) {
   return _json("POST", "/api/v1/auth/register", {
     email,
@@ -59,16 +69,54 @@ async function login({ email, password }) {
 }
 
 async function logout() {
+  const attemptLogout = () => _json("POST", "/api/v1/auth/logout");
+
   try {
-    await _json("POST", "/api/v1/auth/logout");
-  } finally {
-    await _setCsrfToken(null);
+    // If the page was reloaded and no in-memory token is present yet,
+    // bootstrap it from /me before attempting the protected logout.
+    if (!csrfToken) await me();
+
+    let data;
+    try {
+      data = await attemptLogout();
+    } catch (error) {
+      if (error && error.status === 403) {
+        // A stale token from another tab/reload can be refreshed once from
+        // the session-bound /me response, then logout is retried.
+        await me();
+        data = await attemptLogout();
+      } else {
+        throw error;
+      }
+    }
+    csrfToken = null;
+    return data;
+  } catch (error) {
+    if (error && (error.status === 401 || error.status === 404)) {
+      // The session is already expired or authentication is disabled;
+      // there is nothing left to revoke.
+      csrfToken = null;
+      return { status: "logged_out" };
+    }
+    // Missing/invalid CSRF (403), network failures, and server errors must
+    // propagate so the UI can report that logout did not complete.
+    throw error;
   }
 }
 
 async function me() {
-  const data = await _json("GET", "/api/v1/auth/me");
-  return data;
+  try {
+    const data = await _json("GET", "/api/v1/auth/me");
+    if (data && data.csrfToken) {
+      await _setCsrfToken(data.csrfToken);
+    }
+    return data;
+  } catch (error) {
+    if (error && (error.status === 401 || error.status === 404)) {
+      await _setCsrfToken(null);
+    }
+    throw error;
+  }
 }
 
 async function requestPasswordReset({ email }) {
@@ -99,6 +147,7 @@ const auth = {
   login,
   logout,
   me,
+  unwrapUser,
   requestPasswordReset,
   confirmPasswordReset,
   requestVerifyEmail,

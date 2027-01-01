@@ -1,5 +1,6 @@
 const { withTransaction } = require("../database/transaction");
 const { randomToken, hashToken } = require("../utils/crypto");
+const { sanitizeErrorMessage, sanitizeErrorCode } = require("../utils/redaction");
 const {
   GmailTransport,
   resetPasswordTemplate,
@@ -10,8 +11,33 @@ const {
 const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 const VALID_TABLES = new Set(["password_reset_tokens", "email_verification_tokens"]);
 
-// Gmail API transport adapter (replaceable provider).
-const gmailTransport = new GmailTransport();
+// Lazily created Gmail transport instance. It is recreated when its
+// configuration environment changes so tests and configuration reloads
+// cannot accidentally reuse stale credentials.
+let gmailTransport = null;
+let gmailTransportConfigKey = null;
+
+function gmailConfigKey() {
+  return [
+    process.env.GMAIL_CLIENT_ID || "",
+    process.env.GMAIL_CLIENT_SECRET || "",
+    process.env.GMAIL_REFRESH_TOKEN || "",
+    process.env.GMAIL_SENDER_ADDRESS || "",
+    process.env.GMAIL_API_ENABLED || "",
+    process.env.GMAIL_HTTP_TIMEOUT_MS || "",
+    process.env.GMAIL_OAUTH_TIMEOUT_MS || "",
+    process.env.GMAIL_SEND_TIMEOUT_MS || "",
+  ].join("\u0000");
+}
+
+function getGmailTransport() {
+  const key = gmailConfigKey();
+  if (!gmailTransport || gmailTransportConfigKey !== key) {
+    gmailTransport = new GmailTransport();
+    gmailTransportConfigKey = key;
+  }
+  return gmailTransport;
+}
 
 class TokenError extends Error {
   constructor(code, message, status = 400) {
@@ -107,23 +133,58 @@ async function revokeToken(pool, { tokenId, table }) {
   );
 }
 
-function isEmailTransportReady() {
-  return process.env.NODE_ENV !== "production" || process.env.EMAIL_TRANSPORT_READY === "true";
+function notConfiguredError() {
+  const error = new Error("Email delivery unavailable");
+  error.code = "EMAIL_NOT_CONFIGURED";
+  error.status = 503;
+  return error;
 }
 
-async function sendToken(email, token, type, pool) {
+// The selected transport is only ready when production explicitly enables
+// it, Gmail is enabled, and the required Gmail configuration is valid.
+// Non-production uses the simulated development transport.
+function isEmailTransportReady() {
+  if (process.env.NODE_ENV !== "production") return true;
+  if (process.env.EMAIL_TRANSPORT_READY !== "true") return false;
+  if (process.env.GMAIL_API_ENABLED !== "true") return false;
+  try {
+    return new GmailTransport().isEnabled();
+  } catch (_error) {
+    return false;
+  }
+}
+
+async function recordDelivery(pool, {
+  userId = null,
+  email,
+  type,
+  status,
+  errorCode = null,
+  errorMessage = null,
+  provider,
+}) {
+  if (!pool || typeof pool.query !== "function") return;
+  try {
+    await pool.query(
+      `INSERT INTO email_delivery_logs
+        (user_id, email, type, status, error_code, error_message, provider)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [userId, email, type, status, errorCode, errorMessage, provider]
+    );
+  } catch (_logError) {
+    // Delivery logging is best-effort. A logging failure must never change
+    // the outcome reported for an email that was already accepted.
+  }
+}
+
+async function sendToken(email, token, type, pool, options = {}) {
+  const userId = options && typeof options === "object"
+    ? (options.userId ?? null)
+    : null;
+
   if (process.env.NODE_ENV === "production") {
     if (!isEmailTransportReady()) {
-      const error = new Error("Email delivery unavailable");
-      error.code = "EMAIL_NOT_CONFIGURED";
-      error.status = 503;
-      throw error;
-    }
-    if (process.env.GMAIL_API_ENABLED !== "true") {
-      const error = new Error("Email delivery unavailable");
-      error.code = "EMAIL_NOT_CONFIGURED";
-      error.status = 503;
-      throw error;
+      throw notConfiguredError();
     }
 
     const templates = {
@@ -137,47 +198,47 @@ async function sendToken(email, token, type, pool) {
     };
 
     try {
-      return await gmailTransport.send({
+      const result = await getGmailTransport().send({
         to: email,
         subject: template.subject,
         html: template.html,
         text: template.text,
       });
+      await recordDelivery(pool, {
+        userId,
+        email,
+        type,
+        status: "sent",
+        provider: "gmail",
+      });
+      return result;
     } catch (error) {
-      // Log failed delivery attempt before re-throwing.
-      if (pool) {
-        try {
-          await pool.query(
-            `INSERT INTO email_delivery_logs
-              (user_id, email, type, status, error_code, error_message, provider)
-             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [null, email, type, 'failed', error.code || 'UNKNOWN', error.message || error.toString(), 'gmail']
-          );
-        } catch (_logError) {
-          // Best-effort logging; never mask the original error.
-        }
-      }
+      await recordDelivery(pool, {
+        userId,
+        email,
+        type,
+        status: "failed",
+        errorCode: sanitizeErrorCode(error && error.code),
+        errorMessage: sanitizeErrorMessage(error),
+        provider: "gmail",
+      });
       throw error;
     }
   }
 
-  // Development-only console transport. Plaintext tokens must never be
-  // logged in production.
-  console.log(`[${type}] token for ${email}: ${token}`);
+  // Development-only simulated transport. Plaintext reset/verification
+  // tokens are intentionally never written to console logs.
+  console.log(
+    `[${type}] simulated email delivery to ${email} (development transport; token not logged)`
+  );
 
-  // Log development delivery attempt if pool is provided.
-  if (pool) {
-    try {
-      await pool.query(
-        `INSERT INTO email_delivery_logs
-          (user_id, email, type, status, error_code, error_message, provider)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [null, email, type, 'sent', null, null, 'development']
-      );
-    } catch (_logError) {
-      // Best-effort logging; never mask the original operation.
-    }
-  }
+  await recordDelivery(pool, {
+    userId,
+    email,
+    type,
+    status: "sent",
+    provider: "development",
+  });
 }
 
 async function cleanupExpiredTokens(pool) {

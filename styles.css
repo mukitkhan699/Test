@@ -352,6 +352,14 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .auth-field input:focus { border-color: var(--gold-bright); outline: none; }
 .auth-field input::placeholder { color: var(--faint); }
 .auth-field .field-error { font-size: 10px; color: #ff8a65; margin-top: 2px; }
+.auth-form .field-error, .auth-user .field-error, .auth-nav .field-error { font-size: 11px; color: #ff8a65; margin: 0; }
+.auth-form .field-success { font-size: 11px; color: var(--gold); margin: 0; }
+.auth-footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; }
+.panel-link, .tab-link { padding: 0; border: 0; background: transparent; color: var(--gold); font: inherit; font-weight: 600; cursor: pointer; }
+.panel-link:hover, .tab-link:hover { color: var(--gold-bright); text-decoration: underline; }
+.auth-secondary-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.auth-nav { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 900px) { .auth-nav { display: none; } }
 
 .auth-actions { display: grid; gap: 10px; padding: 16px 20px 20px; border-top: 1px solid var(--line); }
 .auth-actions .button { width: 100%; }

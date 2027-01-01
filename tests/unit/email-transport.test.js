@@ -63,6 +63,9 @@ function saveAndClearGmailEnv() {
     GMAIL_REFRESH_TOKEN: process.env.GMAIL_REFRESH_TOKEN,
     GMAIL_SENDER_ADDRESS: process.env.GMAIL_SENDER_ADDRESS,
     GMAIL_API_ENABLED: process.env.GMAIL_API_ENABLED,
+    GMAIL_HTTP_TIMEOUT_MS: process.env.GMAIL_HTTP_TIMEOUT_MS,
+    GMAIL_OAUTH_TIMEOUT_MS: process.env.GMAIL_OAUTH_TIMEOUT_MS,
+    GMAIL_SEND_TIMEOUT_MS: process.env.GMAIL_SEND_TIMEOUT_MS,
   };
   for (const key of Object.keys(savedEnv)) {
     delete process.env[key];
@@ -456,7 +459,7 @@ test("GmailTransport treats HTTP 503 as temporary retryable error", async () => 
   );
 });
 
-test("GmailTransport treats network timeout as ambiguous retryable error", async () => {
+test("GmailTransport distinguishes network failure from timeout", async () => {
   const transport = createConfiguredTransport();
   mockFetchThrow();
 
@@ -467,8 +470,114 @@ test("GmailTransport treats network timeout as ambiguous retryable error", async
       html: "<p>Hello</p>",
       text: "Hello",
     }),
-    (err) => err.isRetryable === true
+    (err) =>
+      err.code === "OAUTH_NETWORK_ERROR" &&
+      err.status === 502 &&
+      err.isRetryable === true &&
+      err.shouldRevoke === false
   );
+});
+
+test("GmailTransport aborts OAuth token refresh after configured timeout", async () => {
+  process.env.GMAIL_OAUTH_TIMEOUT_MS = "20";
+  process.env.GMAIL_SEND_TIMEOUT_MS = "1000";
+  const transport = createConfiguredTransport();
+  let calls = 0;
+  let observedSignal = null;
+  global.fetch = async (_url, options) => {
+    calls += 1;
+    observedSignal = options.signal;
+    assert.ok(options.signal instanceof AbortSignal, "fetch must receive an AbortSignal");
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => {
+        const error = new Error("aborted");
+        error.name = "AbortError";
+        reject(error);
+      });
+    });
+  };
+
+  await assert.rejects(
+    transport.send({
+      to: "recipient@example.com",
+      subject: "Test",
+      html: "<p>Hello</p>",
+      text: "Hello",
+    }),
+    (err) =>
+      err.code === "OAUTH_TIMEOUT" &&
+      err.status === 504 &&
+      err.isRetryable === true &&
+      err.shouldRevoke === false
+  );
+  assert.equal(calls, 1);
+  assert.equal(observedSignal.aborted, true);
+});
+
+test("GmailTransport aborts slow Gmail send and never retries ambiguous timeout", async () => {
+  process.env.GMAIL_OAUTH_TIMEOUT_MS = "1000";
+  process.env.GMAIL_SEND_TIMEOUT_MS = "20";
+  const transport = createConfiguredTransport();
+  let calls = 0;
+  let sendSignal = null;
+  global.fetch = async (url, options) => {
+    calls += 1;
+    if (calls === 1) {
+      return mockResponse(200, { access_token: "at-1", expires_in: 3600 });
+    }
+    sendSignal = options.signal;
+    assert.ok(options.signal instanceof AbortSignal, "fetch must receive an AbortSignal");
+    return new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => {
+        const error = new Error("aborted");
+        error.name = "AbortError";
+        reject(error);
+      });
+    });
+  };
+
+  await assert.rejects(
+    transport.send({
+      to: "recipient@example.com",
+      subject: "Test",
+      html: "<p>Hello</p>",
+      text: "Hello",
+    }),
+    (err) =>
+      err.code === "GMAIL_TIMEOUT" &&
+      err.status === 504 &&
+      err.isRetryable === true &&
+      err.shouldRevoke === false
+  );
+  // One token refresh + one send attempt; timed-out sends are not retried.
+  assert.equal(calls, 2);
+  assert.equal(sendSignal.aborted, true);
+});
+
+test("GmailTransport clears timeout timers after successful requests", async () => {
+  process.env.GMAIL_OAUTH_TIMEOUT_MS = "30";
+  process.env.GMAIL_SEND_TIMEOUT_MS = "30";
+  const transport = createConfiguredTransport();
+  const signals = [];
+  global.fetch = async (_url, options) => {
+    signals.push(options.signal);
+    if (signals.length === 1) {
+      return mockResponse(200, { access_token: "at-1", expires_in: 3600 });
+    }
+    return mockResponse(200, { id: "msg-1" });
+  };
+
+  const result = await transport.send({
+    to: "recipient@example.com",
+    subject: "Test",
+    html: "<p>Hello</p>",
+    text: "Hello",
+  });
+  assert.equal(result.accepted, true);
+  assert.equal(signals.length, 2);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(signals[0].aborted, false);
+  assert.equal(signals[1].aborted, false);
 });
 
 test("GmailTransport does not automatically retry on network failure", async () => {
@@ -491,6 +600,33 @@ test("GmailTransport does not automatically retry on network failure", async () 
 
   // Only the OAuth fetch attempt was made; no Gmail send retry loop.
   assert.equal(fetchCalls, 1);
+});
+
+test("GmailTransport does not expose arbitrary provider error text", async () => {
+  const transport = createConfiguredTransport();
+  mockFetchQueue([
+    mockResponse(200, { access_token: "at-1", expires_in: 3600 }),
+    mockResponse(418, {
+      error: {
+        code: "teapot",
+        message: "secret provider detail token=leak-me",
+        status: "UNKNOWN",
+      },
+    }),
+  ]);
+
+  await assert.rejects(
+    transport.send({
+      to: "recipient@example.com",
+      subject: "Test",
+      html: "<p>Hello</p>",
+      text: "Hello",
+    }),
+    (err) =>
+      err.code === "GMAIL_API_ERROR" &&
+      err.message === "Gmail API request failed: HTTP 418" &&
+      err.message.includes("secret provider detail") === false
+  );
 });
 
 test("GmailTransport rejects invalid recipient", async () => {
@@ -526,22 +662,28 @@ test("tokenService.sendToken is disabled by default in production", async () => 
   process.env.NODE_ENV = originalNodeEnv;
 });
 
-test("tokenService.sendToken logs plaintext token only in non-production", () => {
+test("tokenService.sendToken never logs plaintext token in non-production", async () => {
   const originalNodeEnv = process.env.NODE_ENV;
   const logs = [];
   const originalLog = console.log;
-  console.log = (msg) => logs.push(msg);
+  console.log = (...args) => logs.push(args.join(" "));
 
-  process.env.NODE_ENV = "development";
-  tokenService.sendToken("user@example.test", "secret-token-xyz", "verify-email");
+  try {
+    process.env.NODE_ENV = "development";
+    const secretToken = "secret-token-xyz";
+    await tokenService.sendToken(
+      "user@example.test",
+      secretToken,
+      "verify-email"
+    );
 
-  assert.equal(logs.length, 1);
-  assert.ok(logs[0].includes("user@example.test"));
-  // The dev transport logs the token; this is dev-only behavior.
-  assert.ok(logs[0].includes("secret-token-xyz"));
-
-  console.log = originalLog;
-  process.env.NODE_ENV = originalNodeEnv;
+    assert.equal(logs.length, 1);
+    assert.ok(logs[0].includes("user@example.test"));
+    assert.equal(logs[0].includes(secretToken), false);
+  } finally {
+    console.log = originalLog;
+    process.env.NODE_ENV = originalNodeEnv;
+  }
 });
 
 // ---------------------------------------------------------------------------

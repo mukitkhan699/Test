@@ -37,7 +37,8 @@ test("initial migration creates the normalized schema", { skip: !testDatabaseUrl
     "users", "roles", "user_roles", "sessions", "articles",
     "article_revisions", "article_workflow_events", "media",
     "pdf_documents", "newsletter_subscribers", "audit_logs",
-    "password_reset_tokens", "email_verification_tokens"
+    "password_reset_tokens", "email_verification_tokens",
+    "email_delivery_logs"
   ]) {
     assert.equal(names.has(table), true, `missing table ${table}`);
   }
@@ -78,6 +79,41 @@ test("schema enforces article revisions and workflow relationships", { skip: !te
   );
 });
 
+test("email delivery log migration enforces constraints and indexes", { skip: !testDatabaseUrl }, async () => {
+  const valid = await pool.query(
+    `INSERT INTO email_delivery_logs (email, type, status, provider)
+     VALUES ('delivery@example.test', 'password-reset', 'sent', 'gmail')
+     RETURNING id`
+  );
+  assert.ok(valid.rows[0].id);
+  await assert.rejects(
+    pool.query(
+      `INSERT INTO email_delivery_logs (email, type, status, provider)
+       VALUES ('delivery@example.test', 'invalid-type', 'sent', 'gmail')`
+    )
+  );
+  await assert.rejects(
+    pool.query(
+      `INSERT INTO email_delivery_logs (email, type, status, provider)
+       VALUES ('delivery@example.test', 'password-reset', 'invalid-status', 'gmail')`
+    )
+  );
+  const indexes = await pool.query(
+    `SELECT indexname FROM pg_indexes WHERE tablename = 'email_delivery_logs'`
+  );
+  const names = new Set(indexes.rows.map((row) => row.indexname));
+  for (const index of [
+    "email_delivery_logs_user_idx",
+    "email_delivery_logs_email_idx",
+    "email_delivery_logs_type_idx",
+    "email_delivery_logs_status_idx",
+    "email_delivery_logs_created_at_idx",
+  ]) {
+    assert.equal(names.has(index), true, `missing index ${index}`);
+  }
+  await pool.query("DELETE FROM email_delivery_logs WHERE id = $1", [valid.rows[0].id]);
+});
+
 test("latest rollback removes only its migration and migration record", { skip: !testDatabaseUrl }, async () => {
   await migrateDown(pool);
   const rolledBack = await pool.query(
@@ -85,14 +121,26 @@ test("latest rollback removes only its migration and migration record", { skip: 
   );
   assert.equal(rolledBack.rowCount, 0, "latest migration 007 should be removed");
   const previous = await pool.query(
+    "SELECT 1 FROM schema_migrations WHERE version = '006'"
+  );
+  assert.equal(previous.rowCount, 1, "previous migration 006 should remain");
+  const earlier = await pool.query(
     "SELECT 1 FROM schema_migrations WHERE version = '005'"
   );
-  assert.equal(previous.rowCount, 1, "previous migration 005 should remain");
+  assert.equal(earlier.rowCount, 1, "previous migration 005 should remain");
   const initial = await pool.query(
     "SELECT 1 FROM schema_migrations WHERE version = '001'"
   );
   assert.equal(initial.rowCount, 1, "initial migration 001 should remain");
+  const droppedTable = await pool.query(
+    "SELECT to_regclass('public.email_delivery_logs') AS table_name"
+  );
+  assert.equal(droppedTable.rows[0].table_name, null, "rollback should only remove 007 table");
   await migrateUp(pool);
+  const restored = await pool.query(
+    "SELECT to_regclass('public.email_delivery_logs') AS table_name"
+  );
+  assert.equal(restored.rows[0].table_name, "email_delivery_logs");
 });
 
 test.after(async () => {

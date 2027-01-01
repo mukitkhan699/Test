@@ -52,13 +52,18 @@
                 <label for="login-password">Password</label>
                 <input id="login-password" type="password" name="password" required autocomplete="current-password">
               </div>
-              <p class="field-error" id="login-error" hidden></p>
+              <p class="field-error" id="login-error" role="alert" hidden></p>
+              <p class="field-success" id="login-success" role="status" hidden></p>
               <button class="button button-gold" type="submit">Sign in</button>
             </form>
             <p class="auth-footer">New to ZUNARI? <button type="button" class="tab-link" data-tab="register">Create an account</button></p>
+            <p class="auth-footer auth-footer-links">
+              <button type="button" class="panel-link" data-panel="panel-reset-request">Forgot your password?</button>
+              <button type="button" class="panel-link" data-panel="panel-verify-request">Verify your email</button>
+            </p>
           </div>
 
-          <div class="auth-panel hidden" id="panel-register">
+          <div class="auth-panel" id="panel-register" hidden>
             <h2>Create your account</h2>
             <form id="form-register" class="auth-form">
               <div class="auth-field">
@@ -74,7 +79,8 @@
                 <input id="register-password" type="password" name="password" placeholder="At least 12 characters" required autocomplete="new-password">
                 <span class="field-error" id="register-password-hint" style="font-size:10px;color:var(--faint);">12+ characters, at least 3 types (lower, upper, digit, symbol)</span>
               </div>
-              <p class="field-error" id="register-error" hidden></p>
+              <p class="field-error" id="register-error" role="alert" hidden></p>
+              <p class="field-success" id="register-success" role="status" hidden></p>
               <button class="button button-gold" type="submit">Create account</button>
             </form>
             <p class="auth-footer">Already have an account? <button type="button" class="tab-link" data-tab="login">Sign in</button></p>
@@ -95,63 +101,88 @@
               <div class="meta-row"><span class="meta-key">Role</span><span id="profile-role">—</span></div>
               <div class="meta-row"><span class="meta-key">Account status</span><span id="profile-status">—</span></div>
             </div>
-            <button class="button button-outline" id="btn-logout">Sign out</button>
+            <div class="auth-secondary-actions">
+              <button class="button button-outline" id="btn-logout" type="button">Sign out</button>
+              <button class="button button-outline" type="button" data-panel="panel-verify-request">Verify email</button>
+              <button class="button button-outline" type="button" data-panel="panel-reset-request">Reset password</button>
+            </div>
+            <p class="field-error" id="logout-error" role="alert" hidden></p>
           </div>
         </section>
 
         <!-- Password reset -->
-        <section id="panel-reset-request" class="hidden">
+        <section id="panel-reset-request" class="auth-panel" hidden>
           <h2>Reset your password</h2>
-          <form id="form-reset-request" class="auth-form">
+          <form id="form-reset-request" class="auth-form" novalidate>
             <div class="auth-field">
               <label for="reset-email">Email address</label>
               <input id="reset-email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
             </div>
-            <p class="field-error" id="reset-error" hidden></p>
+            <p class="field-error" id="reset-error" role="alert" hidden></p>
+            <p class="field-success" id="reset-success" role="status" hidden></p>
             <button class="button button-gold" type="submit">Request reset link</button>
           </form>
           <p class="auth-footer">If an account exists for that address, a reset link will be sent. If you don&rsquo;t see it, check your spam folder.</p>
+          <p class="auth-footer auth-footer-links">
+            <button type="button" class="panel-link" data-panel="panel-reset-confirm">I have a reset token</button>
+            <button type="button" class="panel-link" data-panel="panel-login">Back to sign in</button>
+          </p>
         </section>
 
-        <section id="panel-reset-confirm" class="hidden">
+        <section id="panel-reset-confirm" class="auth-panel" hidden>
           <h2>Set a new password</h2>
-          <form id="form-reset-confirm" class="auth-form">
+          <form id="form-reset-confirm" class="auth-form" novalidate>
             <div class="auth-field">
               <label for="reset-token">Reset token</label>
-              <input id="reset-token" type="text" name="token" placeholder="Paste the token from your email" required>
+              <input id="reset-token" type="text" name="token" placeholder="Paste the token from your email" required autocomplete="off">
             </div>
             <div class="auth-field">
               <label for="reset-new-password">New password</label>
               <input id="reset-new-password" type="password" name="password" placeholder="At least 12 characters" required autocomplete="new-password">
             </div>
-            <p class="field-error" id="reset-confirm-error" hidden></p>
+            <p class="field-error" id="reset-confirm-error" role="alert" hidden></p>
+            <p class="field-success" id="reset-confirm-success" role="status" hidden></p>
             <button class="button button-gold" type="submit">Reset password</button>
           </form>
+          <p class="auth-footer auth-footer-links">
+            <button type="button" class="panel-link" data-panel="panel-reset-request">Request a new token</button>
+            <button type="button" class="panel-link" data-panel="panel-login">Back to sign in</button>
+          </p>
         </section>
 
         <!-- Email verification -->
-        <section id="panel-verify-request" class="hidden">
+        <section id="panel-verify-request" class="auth-panel" hidden>
           <h2>Verify your email</h2>
-          <form id="form-verify-request" class="auth-form">
+          <form id="form-verify-request" class="auth-form" novalidate>
             <div class="auth-field">
               <label for="verify-email">Email address</label>
               <input id="verify-email" type="email" name="email" placeholder="you@example.com" required autocomplete="email">
             </div>
-            <p class="field-error" id="verify-error" hidden></p>
+            <p class="field-error" id="verify-error" role="alert" hidden></p>
+            <p class="field-success" id="verify-success" role="status" hidden></p>
             <button class="button button-gold" type="submit">Send verification link</button>
           </form>
+          <p class="auth-footer auth-footer-links">
+            <button type="button" class="panel-link" data-panel="panel-verify-confirm">I have a verification token</button>
+            <button type="button" class="panel-link" data-panel="panel-login">Back to sign in</button>
+          </p>
         </section>
 
-        <section id="panel-verify-confirm" class="hidden">
+        <section id="panel-verify-confirm" class="auth-panel" hidden>
           <h2>Confirm email verification</h2>
-          <form id="form-verify-confirm" class="auth-form">
+          <form id="form-verify-confirm" class="auth-form" novalidate>
             <div class="auth-field">
               <label for="verify-token">Verification token</label>
-              <input id="verify-token" type="text" name="token" placeholder="Paste the token from your email" required>
+              <input id="verify-token" type="text" name="token" placeholder="Paste the token from your email" required autocomplete="off">
             </div>
-            <p class="field-error" id="verify-confirm-error" hidden></p>
+            <p class="field-error" id="verify-confirm-error" role="alert" hidden></p>
+            <p class="field-success" id="verify-confirm-success" role="status" hidden></p>
             <button class="button button-gold" type="submit">Verify email</button>
           </form>
+          <p class="auth-footer auth-footer-links">
+            <button type="button" class="panel-link" data-panel="panel-verify-request">Request a new token</button>
+            <button type="button" class="panel-link" data-panel="panel-login">Back to sign in</button>
+          </p>
         </section>
 
       </div>

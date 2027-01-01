@@ -34,4 +34,4 @@ npm run db:migrate
 npm start
 ```
 
-See `documentation/backend-architecture.md`, `documentation/database-schema.md`, and `documentation/database-operations.md` for architecture and migration operations.
+See `documentation/backend-architecture.md`, `documentation/database-schema.md`, and `documentation/database-operations.md` for architecture and migration operations. Email transport security, delivery logging, timeouts, and the local Gmail OAuth helper are documented in `documentation/email-delivery.md`.

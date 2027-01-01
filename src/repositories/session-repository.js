@@ -48,6 +48,20 @@ async function findActiveSession(pool, sessionTokenHash) {
   return result.rows[0] || null;
 }
 
+async function updateSessionCsrfHash(pool, sessionId, csrfTokenHash) {
+  const result = await pool.query(
+    `UPDATE sessions
+     SET csrf_token_hash = $2
+     WHERE id = $1
+       AND revoked_at IS NULL
+       AND expires_at > now()
+       AND idle_expires_at > now()
+     RETURNING id`,
+    [sessionId, csrfTokenHash]
+  );
+  return result.rowCount > 0;
+}
+
 async function refreshSessionActivity(pool, sessionId, idleExpiresAt) {
   await pool.query(
     `UPDATE sessions
@@ -84,6 +98,7 @@ module.exports = {
   createSession,
   revokeSessionByHash,
   findActiveSession,
+  updateSessionCsrfHash,
   refreshSessionActivity,
   invalidateSession,
   cleanupExpiredSessions,

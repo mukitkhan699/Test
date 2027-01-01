@@ -1,6 +1,6 @@
 const { withTransaction } = require("../database/transaction");
 const sessionRepository = require("../repositories/session-repository");
-const { randomToken, hashToken } = require("../utils/crypto");
+const { randomToken, hashToken, timingSafeTokenEqual } = require("../utils/crypto");
 const { SESSION_COOKIE_NAME, serializeCookie } = require("../utils/cookies");
 const userRepository = require("../repositories/user-repository");
 
@@ -56,8 +56,30 @@ async function validateSession(pool, sessionId) {
       email: session.email,
       displayName: session.display_name,
       roles,
+      account_status: session.account_status,
     },
   };
+}
+
+function isValidCsrfToken(token, storedCsrfTokenHash) {
+  if (typeof token !== "string" || !token) return false;
+  if (typeof storedCsrfTokenHash !== "string" || !storedCsrfTokenHash) return false;
+  return timingSafeTokenEqual(hashToken(token), storedCsrfTokenHash);
+}
+
+async function rotateCsrfToken(pool, sessionDbId) {
+  const csrfToken = randomToken(32);
+  const updated = await sessionRepository.updateSessionCsrfHash(
+    pool,
+    sessionDbId,
+    hashToken(csrfToken)
+  );
+  if (!updated) {
+    const error = new Error("Session is no longer active");
+    error.status = 401;
+    throw error;
+  }
+  return csrfToken;
 }
 
 async function invalidateSession(pool, sessionId) {
@@ -88,6 +110,8 @@ module.exports = {
   idleLifetimeMs,
   createSession,
   validateSession,
+  isValidCsrfToken,
+  rotateCsrfToken,
   invalidateSession,
   cleanupExpiredSessions,
   serializeSessionCookie,

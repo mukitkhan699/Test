@@ -11,8 +11,14 @@ function requireCsrf(req, res, next) {
     return res.status(403).json({ error: "CSRF token required" });
   }
 
-  const suppliedHash = hashToken(token);
-  const suppliedBuffer = Buffer.from(suppliedHash, "hex");
+  if (
+    typeof req.auth.csrfTokenHash !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(req.auth.csrfTokenHash)
+  ) {
+    return res.status(403).json({ error: "Invalid CSRF token" });
+  }
+
+  const suppliedBuffer = Buffer.from(hashToken(token), "hex");
   const storedBuffer = Buffer.from(req.auth.csrfTokenHash, "hex");
   if (suppliedBuffer.length !== 32
       || storedBuffer.length !== 32
