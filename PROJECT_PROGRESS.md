@@ -87,6 +87,11 @@
 | Milestone 28D | FK-safe test cleanup | Complete |
 | Milestone 28E | Full regression verification | Complete (local tests pass; CI pending) |
 | Milestone 30 | CI #39 failure corrections | Complete (local tests pass; CI pending) |
+| Milestone 33 | Account frontend and backend integration | Complete (account.html, script.js, styles.css, auth.js) |
+| Milestone 35 | Gmail API email transport | Complete (email-transport.js, gmail-transport.js, token-service.js integration) |
+| Milestone 35.2.1 | Token revocation hardening | Complete (shouldRevoke logic in token-service.js and auth.js routes) |
+| Milestone 35.3 | OAuth authorization helper | Complete (scripts/oauth-gmail.js, tests/unit/oauth-gmail.test.js) |
+| Milestone 35.2.1 | Email delivery logging | Complete (migration 007_email_delivery_logs, delivery logging in token-service.js, unit tests) |
 
 ## Execution Rules
 - Milestones executed strictly in numerical order ✓

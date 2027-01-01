@@ -24,3 +24,28 @@ test("initial migration contains constraints and indexes", () => {
   assert.match(sql, /CREATE INDEX/);
   assert.match(sql, /CONSTRAINT articles_status_check/);
 });
+
+test("migration 007 creates delivery log constraints and rollback only removes it", () => {
+  const sql = fs.readFileSync(
+    path.join(
+      __dirname,
+      "../../src/database/migrations/007_email_delivery_logs.sql"
+    ),
+    "utf8"
+  );
+  assert.match(sql, /CREATE TABLE email_delivery_logs/);
+  assert.match(sql, /type IN \('password-reset', 'verify-email'\)/);
+  assert.match(sql, /status IN \('sent', 'failed'\)/);
+  assert.match(sql, /provider TEXT NOT NULL DEFAULT 'gmail'/);
+  assert.match(sql, /ON DELETE SET NULL/);
+
+  const down = fs.readFileSync(
+    path.join(
+      __dirname,
+      "../../src/database/migrations/007_email_delivery_logs.down.sql"
+    ),
+    "utf8"
+  );
+  assert.match(down, /DROP TABLE IF EXISTS email_delivery_logs/);
+  assert.equal(/DROP TABLE[^;]*(users|sessions|tokens|articles)/i.test(down), false);
+});

@@ -1,0 +1,82 @@
+name: Browser E2E verification
+
+on:
+  pull_request:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-e2e:
+    name: Chromium E2E with PostgreSQL 16
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zunari_e2e_test
+          POSTGRES_USER: zunari_e2e_test
+          POSTGRES_PASSWORD: zunari_e2e_test_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U zunari_e2e_test -d zunari_e2e_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      TEST_DATABASE_URL: postgres://zunari_e2e_test:zunari_e2e_test_ci@127.0.0.1:5432/zunari_e2e_test
+      NODE_ENV: test
+      PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.cache/ms-playwright
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Use Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Provision isolated Playwright 1.66.1 and Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_TOOLS="$RUNNER_TEMP/e2e-playwright"
+          mkdir -p "$PLAYWRIGHT_TOOLS"
+          cd "$PLAYWRIGHT_TOOLS"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --save-exact playwright@1.66.1
+          node "$PLAYWRIGHT_TOOLS/node_modules/playwright/cli.js" install --with-deps chromium
+          echo "PLAYWRIGHT_TOOLS=$PLAYWRIGHT_TOOLS" >> "$GITHUB_ENV"
+
+      - name: Run browser E2E tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          NODE_PATH="$PLAYWRIGHT_TOOLS/node_modules" \
+            node "$PLAYWRIGHT_TOOLS/node_modules/playwright/cli.js" \
+            test --config tests/e2e/playwright.config.js
+
+      - name: Upload browser E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
